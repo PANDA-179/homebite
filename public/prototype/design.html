@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeBite · hi-fi screens</title>
+<style>
+  :root { --ink:#2a1d17; --mut:#7a6a60; --line:#eadfd3; --paper:#FBF7F1; --acc:#C8553D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 18px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+  .bar b { margin-right: 8px; } .bar small { color: var(--mut); margin-left: auto; } .bar small a { color: var(--acc); }
+  .bar button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 14px; cursor: pointer; }
+  .bar button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .grid { display: grid; gap: 22px; padding: 22px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-width: 1300px; margin: auto; }
+  .grid.wide { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+  .grid a { color: inherit; text-decoration: none; }
+  .shot { aspect-ratio: 390 / 600; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: #fff; box-shadow: 0 8px 24px #2a1d1714; transition: transform .2s; }
+  .wide .shot { aspect-ratio: 1440 / 900; border-radius: 10px; }
+  .grid a:hover .shot { transform: translateY(-4px); }
+  .shot img { width: 100%; display: block; }
+  .grid p { margin: 8px 2px 0; font-weight: 600; } .grid p span { color: var(--mut); font-weight: 400; font-size: 13px; }
+  dialog { border: 0; padding: 0; max-width: min(96vw, 1460px); max-height: 94vh; border-radius: 14px; background: var(--paper); }
+  dialog::backdrop { background: #2a1d17cc; }
+  dialog .top { display: flex; gap: 8px; align-items: center; padding: 10px 14px; position: sticky; top: 0; background: #fff; border-bottom: 1px solid var(--line); }
+  dialog .top b { flex: 1; } dialog .top button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+  dialog img { display: block; margin: 0 auto; max-width: 100%; }
+  dialog.phone img { width: 390px; }
+</style>
+</head>
+<body>
+<div class="bar"><b>HomeBite hi-fi screens</b>
+  <button data-g="customer" class="on">Customer</button><button data-g="cook">Cook</button><button data-g="admin">Admin</button><button data-g="desktop">Desktop</button>
+  <small>Designed in Google Stitch · <a href="./">low-fi clickable prototype</a> · <a href="/">live app</a></small></div>
+<main id="grid" class="grid"></main>
+<dialog id="dlg"><div class="top"><button data-m="-1" aria-label="Previous">←</button><b id="cap"></b><button data-m="1" aria-label="Next">→</button><button data-m="0" aria-label="Close">✕</button></div><img id="big" alt=""></dialog>
+<script>
+// [file, title, what it shows]
+const G = {
+  customer: [['login','Log in','one form, every role'],['register','Create account','customer or cook'],['reset','Reset password','code on screen (demo)'],['c-home','Home','search, cuisines, meals'],['c-meal','Meal details','allergens, portions, add'],['c-cook','Cook page','kitchen and its menu'],['c-cart','Cart','slot, cash on delivery'],['c-orders','My orders','status tracker'],['c-rate','Rate a meal','stars and review'],['c-plans','Meal plans','weekly plan'],['c-favs','Favorites','saved meals'],['c-alerts','Notifications','order updates'],['c-account','Account','profile and allergies']],
+  cook: [['k-orders','Kitchen orders','accept, cook, ready'],['k-menu','Menu','publish or pause'],['k-meal','Add / edit meal','price and portions'],['k-recipe','Recipe allergens','disclosure'],['k-cap','Capacity','slots per day'],['k-costs','Costs','ingredient costs'],['k-report','Report','sales and profit'],['k-del','Delivery','hand-off'],['k-verify','Verification','ID and kitchen photos']],
+  admin: [['a-home','Overview','stats and activity'],['a-apps','Cook checks','approve or reject'],['a-disc','Allergen disclosures','review'],['a-comp','Complaints','resolve'],['a-rev','Reviews','moderate'],['a-log','Decision log','audit trail']],
+  desktop: [['d-home','Home (desktop)','customer'],['d-meal','Meal details (desktop)','customer']]
+};
+const grid = document.getElementById('grid'), dlg = document.getElementById('dlg'), big = document.getElementById('big'), cap = document.getElementById('cap');
+let list = [], at = 0;
+function show(g) {
+  list = G[g]; grid.className = 'grid' + (g === 'admin' || g === 'desktop' ? ' wide' : '');
+  grid.innerHTML = list.map(([f, t, s], i) => `<a href="screens/${f}.png" data-i="${i}"><div class="shot"><img loading="lazy" src="screens/${f}.png" alt="${t}"></div><p>${t} <span>· ${s}</span></p></a>`).join('');
+  document.querySelectorAll('.bar button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
+}
+function open(i) {
+  at = (i + list.length) % list.length; const [f, t] = list[at];
+  big.src = `screens/${f}.png`; big.alt = t; cap.textContent = `${t}  (${at + 1}/${list.length})`;
+  dlg.className = f.startsWith('a-') || f.startsWith('d-') ? '' : 'phone';
+  if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+}
+document.querySelector('.bar').addEventListener('click', e => { const g = e.target.dataset?.g; if (g) show(g); });
+grid.addEventListener('click', e => { const a = e.target.closest('a[data-i]'); if (a) { e.preventDefault(); open(+a.dataset.i); } });
+dlg.addEventListener('click', e => { const m = e.target.dataset?.m; if (m === '0' || e.target === dlg) dlg.close(); else if (m) open(at + +m); });
+addEventListener('keydown', e => { if (dlg.open && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) open(at + (e.key === 'ArrowRight' ? 1 : -1)); });
+show('customer');
+</script>
+</body>
+</html>

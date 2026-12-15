@@ -1,0 +1,233 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders — HomeBite</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'terracotta': '#C8553D',
+        'soft-orange': '#E9884F',
+        'warm-paper': '#FBF7F1',
+        'card-white': '#FFFFFF',
+        'soft-fill': '#F3ECE2',
+        'line': '#E6DACB',
+        'ink': '#2A211C',
+        'muted': '#6F6258',
+        'primary': '#A53B26',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#FFDAD3',
+        'on-primary-container': '#640D00',
+        'secondary': '#E9884F',
+        'on-secondary': '#331200',
+        'secondary-container': '#FFEDE5',
+        'on-secondary-container': '#542100',
+        'surface': '#FBF7F1',
+        'on-surface': '#2A211C',
+        'surface-container-low': '#F3ECE2',
+        'surface-container': '#FFFFFF',
+        'surface-container-high': '#EFE5D8',
+        'on-surface-variant': '#6F6258',
+        'outline': '#8B716C',
+        'outline-variant': '#E6DACB',
+        'success': '#4F7A3A',
+        'on-success': '#FFFFFF',
+        'success-container': '#EBF4E5',
+        'on-success-container': '#103800',
+        'warning': '#9A6A12',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEEDB',
+        'on-warning-container': '#442B00',
+        'error': '#A33A2B',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#640B04',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'card': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'brand': ['"Crimson Text"', 'sans-serif'],
+        'display': ['"Nunito"', 'sans-serif'],
+        'headline': ['"Nunito"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@700&amp;family=Nunito:wght@600;700;800&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[390px] min-h-[884px] bg-surface flex flex-col relative pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="px-page-margin pt-5 pb-3">
+      <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">My orders</h1>
+      <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant">Track active meals and rate past orders</p>
+    </header>
+
+    <main class="flex-1 px-page-margin flex flex-col gap-gutter-xl">
+      <!-- Active Order Card -->
+      <article class="rounded-card bg-surface-container border border-line p-4 shadow-[0_6px_20px_-4px_rgba(42,33,28,0.08)] flex flex-col gap-4">
+        <header class="flex items-start justify-between gap-2">
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant tabular-nums">Order #HB-2041 · Tue 16 Dec, 12:00–14:00</span>
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface mt-0.5">Om Ahmed&#39;s Kitchen</h2>
+          </div>
+          <span class="rounded-full bg-secondary-container px-2.5 py-1 text-on-secondary-container font-label">
+            <span data-design-text-token="label-sm" class="text-label-sm">Cooking</span>
+          </span>
+        </header>
+
+        <!-- 5-Step Progress Tracker -->
+        <div aria-label="Order progress" class="grid grid-cols-5 gap-1 pt-1">
+          <div class="flex flex-col items-center gap-1">
+            <span class="h-6 w-6 rounded-full bg-success text-on-success flex items-center justify-center"><span class="material-symbols-outlined text-[14px]">check</span></span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-surface">Sent</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <span class="h-6 w-6 rounded-full bg-success text-on-success flex items-center justify-center"><span class="material-symbols-outlined text-[14px]">check</span></span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-surface">Accepted</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <span class="h-6 w-6 rounded-full bg-primary text-on-primary ring-4 ring-primary-container flex items-center justify-center"><span class="material-symbols-outlined text-[14px]">skillet</span></span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-primary font-bold">Cooking</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <span class="h-6 w-6 rounded-full bg-soft-fill border border-line text-on-surface-variant flex items-center justify-center"><span class="material-symbols-outlined text-[14px]">inventory_2</span></span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-variant">Ready</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <span class="h-6 w-6 rounded-full bg-soft-fill border border-line text-on-surface-variant flex items-center justify-center"><span class="material-symbols-outlined text-[14px]">done_all</span></span>
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-variant">Done</span>
+          </div>
+        </div>
+
+        <div class="border-t border-line pt-3 flex items-center justify-between">
+          <span data-design-text-token="body-md" class="text-body-md text-on-surface">2 × Koshari</span>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">EGP 190</span>
+        </div>
+
+        <footer class="flex items-center justify-between gap-2">
+          <span data-design-text-token="label-md" class="text-label-md text-on-surface-variant">Cash on delivery</span>
+          <button type="button" class="rounded-full bg-error-container px-4 py-2 text-on-error-container font-headline">
+            <span data-design-text-token="label-md" class="text-label-md">Cancel order</span>
+          </button>
+        </footer>
+      </article>
+
+      <!-- Completed Order Card -->
+      <article class="rounded-card bg-surface-container border border-line p-4 shadow-[0_6px_20px_-4px_rgba(42,33,28,0.06)] flex flex-col gap-3">
+        <header class="flex items-start justify-between gap-2">
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant tabular-nums">Order #HB-1988 · Sun 14 Dec</span>
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface mt-0.5">Hoda&#39;s Home Table</h2>
+          </div>
+          <span class="rounded-full bg-success-container px-2.5 py-1 text-on-success-container font-label">
+            <span data-design-text-token="label-sm" class="text-label-sm">Done</span>
+          </span>
+        </header>
+
+        <div class="border-t border-line pt-3 flex items-center justify-between gap-2">
+          <span data-design-text-token="body-md" class="text-body-md text-on-surface">1 × Mixed Mahshi, 1 × Almond Basbousa</span>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums shrink-0">EGP 215</span>
+        </div>
+
+        <footer class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" class="rounded-full bg-primary px-4 py-2.5 text-on-primary font-headline flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">star</span>
+            <span data-design-text-token="label-md" class="text-label-md">Rate</span>
+          </button>
+          <button type="button" class="rounded-full bg-soft-fill border border-line px-4 py-2.5 text-on-surface font-headline flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">flag</span>
+            <span data-design-text-token="label-md" class="text-label-md">Report a problem</span>
+          </button>
+        </footer>
+      </article>
+    </main>
+
+    <!-- Bottom 5-Tab Navigation Bar -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 inset-x-0 z-40 flex justify-center pointer-events-none">
+      <div class="w-full max-w-[390px] bg-surface-container border-t border-line px-2 py-2 shadow-[0_-4px_16px_rgba(42,33,28,0.06)] pointer-events-auto">
+        <div role="tablist" class="grid grid-cols-5 gap-1">
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Home</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">shopping_bag</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Cart</span>
+          </button>
+          <button role="tab" aria-selected="true" class="flex flex-col items-center justify-center gap-0.5 py-1 text-primary">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Orders</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Plans</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Account</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+
+</body></html>

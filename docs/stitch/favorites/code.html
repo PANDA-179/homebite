@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Favorites — HomeBite</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'terracotta': '#C8553D',
+        'soft-orange': '#E9884F',
+        'warm-paper': '#FBF7F1',
+        'card-white': '#FFFFFF',
+        'soft-fill': '#F3ECE2',
+        'line': '#E6DACB',
+        'ink': '#2A211C',
+        'muted': '#6F6258',
+        'primary': '#A53B26',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#FFDAD3',
+        'on-primary-container': '#640D00',
+        'secondary': '#E9884F',
+        'on-secondary': '#331200',
+        'secondary-container': '#FFEDE5',
+        'on-secondary-container': '#542100',
+        'surface': '#FBF7F1',
+        'on-surface': '#2A211C',
+        'surface-container-low': '#F3ECE2',
+        'surface-container': '#FFFFFF',
+        'surface-container-high': '#EFE5D8',
+        'on-surface-variant': '#6F6258',
+        'outline': '#8B716C',
+        'outline-variant': '#E6DACB',
+        'success': '#4F7A3A',
+        'on-success': '#FFFFFF',
+        'success-container': '#EBF4E5',
+        'on-success-container': '#103800',
+        'warning': '#9A6A12',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEEDB',
+        'on-warning-container': '#442B00',
+        'error': '#A33A2B',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#640B04',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'card': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'brand': ['"Crimson Text"', 'sans-serif'],
+        'display': ['"Nunito"', 'sans-serif'],
+        'headline': ['"Nunito"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@700&amp;family=Nunito:wght@600;700;800&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[390px] min-h-[884px] bg-surface flex flex-col relative pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="px-page-margin pt-5 pb-3 flex items-center gap-3">
+      <button type="button" aria-label="Back" class="h-10 w-10 rounded-full bg-surface-container border border-line flex items-center justify-center">
+        <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+      </button>
+      <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Favorites</h1>
+    </header>
+
+    <main class="flex-1 px-page-margin flex flex-col gap-gutter-xl">
+      <!-- Saved Meals Grid -->
+      <section class="flex flex-col gap-gutter-md">
+        <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Saved meals</h2>
+        <div class="grid grid-cols-2 gap-gutter-md">
+          <article class="rounded-card bg-surface-container border border-line overflow-hidden shadow-[0_6px_20px_-4px_rgba(42,33,28,0.06)] flex flex-col">
+            <div class="relative aspect-[4/3]">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBdjR5RWhFzHduIsVkSlfco7d8JVxZDEcH_YuFs-KjyQnPpFZp4AfxAUQIfungZB5m9Cv5W3qUa9Vgdg8Eh6FcXb7WnzvH3pqzIT8ECWGKML4Dn7uChHfUvYwNymuCPo4DjBH-R2QFwY9H6-ZofJtenlQ4yrIRgfyBNjTXG2rheTIr6toBuquKYOJp78nWLrxJ6IDzcE5aiwH_gpPhoz0Vu-lXcR5-7nlLs0yUGFLgr9tezkzgJAA" alt="Koshari" class="w-full h-full object-cover">
+              <button type="button" aria-label="Remove Koshari from favorites" class="absolute top-2 right-2 h-8 w-8 rounded-full bg-surface-container text-primary flex items-center justify-center shadow-sm">
+                <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;">favorite</span>
+              </button>
+            </div>
+            <div class="p-3 flex flex-col gap-1">
+              <h3 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">Koshari</h3>
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-primary tabular-nums">EGP 85</span>
+            </div>
+          </article>
+
+          <article class="rounded-card bg-surface-container border border-line overflow-hidden shadow-[0_6px_20px_-4px_rgba(42,33,28,0.06)] flex flex-col">
+            <div class="relative aspect-[4/3]">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrD_5zNfCvY5ZFafvsdGKDsdxFo00906mPMgnsg8C4UyvNjR-FBWJNmnVGJsTj7iP8fI_XdQAIeJbw8gOTOmcHGIfajhWKxSAbKpvJF0RZmjVzkEr7qspm4E2fnPLBFEF5KBjz_nrhGD7CNl5GD1AkJeE-r7TXsZTp5cKvS5GT5imb6fpeztGJ19OjblSY2blFR8HeGvfX30KJZMtUwkz1TtLmF-BCji1AIrbWuYWAoeKZlXX6M02sQd" alt="Almond Basbousa" class="w-full h-full object-cover">
+              <button type="button" aria-label="Remove Almond Basbousa from favorites" class="absolute top-2 right-2 h-8 w-8 rounded-full bg-surface-container text-primary flex items-center justify-center shadow-sm">
+                <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;">favorite</span>
+              </button>
+            </div>
+            <div class="p-3 flex flex-col gap-1">
+              <h3 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">Basbousa</h3>
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-primary tabular-nums">EGP 65</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Saved Cooks List -->
+      <section class="flex flex-col gap-gutter-md">
+        <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Saved cooks</h2>
+        <article class="rounded-card bg-surface-container border border-line p-3.5 shadow-[0_6px_20px_-4px_rgba(42,33,28,0.06)] flex items-center gap-3.5">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCUbdAfFEpH9qHZ5hmGEOUnF9Fg1cIFeM8Kd2ULImGsTsB5470cuyRYwSmEDJEUYMHntsYjA2H5hNqrDfkh87MrtJRageI7LNzEqIbZio_Bpjw79j7879WKzD9oTLEigHDfg6O7sLsBru5tLJO-Tk-8K9FwkAYr34Q-nV3w2DzA5NmOI1HxyGDgQ_bQ2FH7Pvt4GvtlVyIam8Xa8FjQfdk2cDfxSqjO8nx6cJXbKll54U0AlE7X7TwI" alt="Om Ahmed" class="h-14 w-14 rounded-full object-cover shrink-0">
+          <div class="flex-1">
+            <h3 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">Om Ahmed&#39;s Kitchen</h3>
+            <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant">Egyptian · 4.8 ★ · Alamein</p>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant">chevron_right</span>
+        </article>
+      </section>
+    </main>
+
+    <!-- Bottom 5-Tab Navigation Bar -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 inset-x-0 z-40 flex justify-center pointer-events-none">
+      <div class="w-full max-w-[390px] bg-surface-container border-t border-line px-2 py-2 shadow-[0_-4px_16px_rgba(42,33,28,0.06)] pointer-events-auto">
+        <div role="tablist" class="grid grid-cols-5 gap-1">
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Home</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">shopping_bag</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Cart</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Orders</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Plans</span>
+          </button>
+          <button role="tab" aria-selected="true" class="flex flex-col items-center justify-center gap-0.5 py-1 text-primary">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Account</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+
+</body></html>

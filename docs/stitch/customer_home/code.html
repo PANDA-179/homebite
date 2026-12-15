@@ -1,0 +1,390 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HomeBite — Alamein Home-Cooked Meals</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'terracotta': '#C8553D',
+        'soft-orange': '#E9884F',
+        'warm-paper': '#FBF7F1',
+        'card-white': '#FFFFFF',
+        'soft-fill': '#F3ECE2',
+        'line': '#E6DACB',
+        'ink': '#2A211C',
+        'muted': '#6F6258',
+        'primary': '#A53B26',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#FFDAD3',
+        'on-primary-container': '#640D00',
+        'secondary': '#E9884F',
+        'on-secondary': '#331200',
+        'secondary-container': '#FFEDE5',
+        'on-secondary-container': '#542100',
+        'surface': '#FBF7F1',
+        'on-surface': '#2A211C',
+        'surface-container-low': '#F3ECE2',
+        'surface-container': '#FFFFFF',
+        'surface-container-high': '#EFE5D8',
+        'on-surface-variant': '#6F6258',
+        'outline': '#8B716C',
+        'outline-variant': '#E6DACB',
+        'success': '#4F7A3A',
+        'on-success': '#FFFFFF',
+        'success-container': '#EBF4E5',
+        'on-success-container': '#103800',
+        'warning': '#9A6A12',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEEDB',
+        'on-warning-container': '#442B00',
+        'error': '#A33A2B',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#640B04',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'card': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'brand': ['"Crimson Text"', 'sans-serif'],
+        'display': ['"Nunito"', 'sans-serif'],
+        'headline': ['"Nunito"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@700&amp;family=Nunito:wght@600;700;800&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[390px] min-h-[884px] bg-surface flex flex-col relative pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Brand Bar -->
+    <header class="px-page-margin pt-4 pb-3 flex items-center justify-between gap-2 bg-surface">
+      <div class="flex items-center gap-2.5">
+        <div class="h-9 w-9 rounded-full bg-terracotta flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
+          <svg viewBox="0 0 32 32" class="h-6 w-6 text-on-primary" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 13c0-3.5 3.1-6 7-6s7 2.5 7 6H9z" fill="currentColor" fill-opacity="0.18"></path>
+            <path d="M10 13v2a6 6 0 0 0 12 0v-2"></path>
+            <circle cx="14" cy="17" r="0.8" fill="currentColor" stroke="none"></circle>
+            <circle cx="18" cy="17" r="0.8" fill="currentColor" stroke="none"></circle>
+            <path d="M13.5 20c1.3 1.2 3.7 1.2 5 0"></path>
+          </svg>
+        </div>
+        <span data-design-text-token="brand-wordmark" class="font-brand text-brand-wordmark text-on-surface">HomeBite</span>
+      </div>
+
+      <button type="button" class="inline-flex items-center gap-1 rounded-full bg-soft-fill border border-line px-3 py-1.5 text-on-surface font-label">
+        <span class="material-symbols-outlined text-[16px] text-primary">location_on</span>
+        <span data-design-text-token="label-md" class="text-label-md">Alamein</span>
+        <span class="material-symbols-outlined text-[16px] text-on-surface-variant">expand_more</span>
+      </button>
+    </header>
+
+    <main class="flex-1 flex flex-col gap-gutter-xl">
+      <!-- Terracotta Gradient Hero -->
+      <section class="px-page-margin">
+        <div class="rounded-card bg-gradient-to-br from-primary via-primary to-terracotta p-4 text-on-primary shadow-[0_8px_24px_-6px_rgba(165,59,38,0.35)] flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h1 data-design-text-token="display-lg-mobile" class="font-headline text-display-lg-mobile text-on-primary text-balance">Hungry, Nour?</h1>
+              <p data-design-text-token="body-md" class="text-body-md text-on-primary mt-0.5">Fresh Egyptian home cooking delivered warm.</p>
+            </div>
+          </div>
+
+          <!-- Search + Area Row -->
+          <div class="flex items-center gap-2">
+            <label class="relative flex-1 flex items-center">
+              <span class="sr-only">Search meals</span>
+              <span aria-hidden="true" class="absolute left-3 text-on-surface-variant flex items-center">
+                <span class="material-symbols-outlined text-[18px]">search</span>
+              </span>
+              <input type="search" placeholder="Search Koshari, pasta, molokhia..." class="w-full rounded-full bg-surface-container border-0 pl-9 pr-3 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant shadow-sm focus:ring-2 focus:ring-on-primary">
+            </label>
+          </div>
+
+          <!-- Stats Strip -->
+          <p data-design-text-token="label-md" class="font-label text-label-md text-on-primary/95 tabular-nums flex items-center gap-1.5">
+            <span>8 meals today</span>
+            <span aria-hidden="true">·</span>
+            <span>2 home cooks</span>
+            <span aria-hidden="true">·</span>
+            <span>Cash on delivery</span>
+          </p>
+        </div>
+      </section>
+
+      <!-- Cuisine Chips -->
+      <section aria-label="Cuisine categories" class="pl-page-margin">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pr-page-margin pb-1">
+          <button data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="shrink-0 inline-flex items-center rounded-full bg-primary px-4 py-2 text-on-primary font-label">
+            <span data-design-text-token="label-md" class="text-label-md">All</span>
+          </button>
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 inline-flex items-center rounded-full bg-soft-fill border border-line px-4 py-2 text-on-surface font-label hover:bg-surface-container-high">
+            <span data-design-text-token="label-md" class="text-label-md">Egyptian</span>
+          </button>
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 inline-flex items-center rounded-full bg-soft-fill border border-line px-4 py-2 text-on-surface font-label hover:bg-surface-container-high">
+            <span data-design-text-token="label-md" class="text-label-md">Oriental</span>
+          </button>
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 inline-flex items-center rounded-full bg-soft-fill border border-line px-4 py-2 text-on-surface font-label hover:bg-surface-container-high">
+            <span data-design-text-token="label-md" class="text-label-md">Italian</span>
+          </button>
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 inline-flex items-center rounded-full bg-soft-fill border border-line px-4 py-2 text-on-surface font-label hover:bg-surface-container-high">
+            <span data-design-text-token="label-md" class="text-label-md">Asian</span>
+          </button>
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 inline-flex items-center rounded-full bg-soft-fill border border-line px-4 py-2 text-on-surface font-label hover:bg-surface-container-high">
+            <span data-design-text-token="label-md" class="text-label-md">Healthy</span>
+          </button>
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 inline-flex items-center rounded-full bg-soft-fill border border-line px-4 py-2 text-on-surface font-label hover:bg-surface-container-high">
+            <span data-design-text-token="label-md" class="text-label-md">Desserts</span>
+          </button>
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 inline-flex items-center rounded-full bg-soft-fill border border-line px-4 py-2 text-on-surface font-label hover:bg-surface-container-high">
+            <span data-design-text-token="label-md" class="text-label-md">Bakery</span>
+          </button>
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 inline-flex items-center rounded-full bg-soft-fill border border-line px-4 py-2 text-on-surface font-label hover:bg-surface-container-high">
+            <span data-design-text-token="label-md" class="text-label-md">Seafood</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Top Rated This Week Carousel -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="px-page-margin flex items-center justify-between">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Top rated this week</h2>
+          <a href="#all-meals" data-design-text-token="label-md" class="font-label text-label-md text-primary">See all</a>
+        </div>
+
+        <div class="flex gap-gutter-md overflow-x-auto no-scrollbar px-page-margin pb-2">
+          <!-- Carousel Card 1: Koshari -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="w-[248px] shrink-0 rounded-card bg-surface-container border border-line overflow-hidden shadow-[0_6px_20px_-4px_rgba(42,33,28,0.08)] flex flex-col">
+            <div class="relative aspect-[4/3] bg-soft-fill overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBdjR5RWhFzHduIsVkSlfco7d8JVxZDEcH_YuFs-KjyQnPpFZp4AfxAUQIfungZB5m9Cv5W3qUa9Vgdg8Eh6FcXb7WnzvH3pqzIT8ECWGKML4Dn7uChHfUvYwNymuCPo4DjBH-R2QFwY9H6-ZofJtenlQ4yrIRgfyBNjTXG2rheTIr6toBuquKYOJp78nWLrxJ6IDzcE5aiwH_gpPhoz0Vu-lXcR5-7nlLs0yUGFLgr9tezkzgJAA" alt="Egyptian Koshari bowl with crispy onions and tomato sauce" class="w-full h-full object-cover">
+              <span class="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-success font-label shadow-sm">
+                <span class="material-symbols-outlined text-[14px]">verified</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">Verified cook</span>
+              </span>
+              <span class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-on-surface font-label shadow-sm tabular-nums">
+                <span class="material-symbols-outlined text-[14px] text-soft-orange" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">4.8</span>
+              </span>
+              <button type="button" aria-label="Add Koshari to cart" class="absolute bottom-2.5 right-2.5 h-10 w-10 rounded-full bg-primary text-on-primary shadow-md flex items-center justify-center hover:bg-terracotta transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[20px]">add</span>
+              </button>
+            </div>
+            <div class="p-3.5 flex flex-col gap-1 flex-1 justify-between">
+              <div>
+                <h3 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">Koshari</h3>
+                <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant">Om Ahmed&#39;s Kitchen · Egyptian</p>
+              </div>
+              <footer class="pt-2 flex items-center justify-between">
+                <span data-design-text-token="label-lg" class="font-headline text-label-lg text-primary tabular-nums">EGP 85</span>
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface-variant tabular-nums">25 min</span>
+              </footer>
+            </div>
+          </article>
+
+          <!-- Carousel Card 2: Molokhia with Chicken -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="w-[248px] shrink-0 rounded-card bg-surface-container border border-line overflow-hidden shadow-[0_6px_20px_-4px_rgba(42,33,28,0.08)] flex flex-col">
+            <div class="relative aspect-[4/3] bg-soft-fill overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCl7WyWYlkqaV0PSnLaa3fG9HgeNmACfjY-NNwZWRqWmbp4J9BFuyPM8ZjR48DmnxSUVd0hK3Vx9IXFfyS_dyaq-S1QdQpfjLMZRWrQDhF3zmbck0AKqFJqbBfcaFcBCjmgX-ARu7gDGdrg-iIM_hvJqmCe8KyfQg8JnlIw9V_hy12byPV29A5526Trz77bX0qCNIv-As_DGAZELBz3mlmP7EX4Iz3wV8JmnBriFd45AuJM0zgCu4ha" alt="Molokhia with roasted chicken and vermicelli rice" class="w-full h-full object-cover">
+              <span class="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-success font-label shadow-sm">
+                <span class="material-symbols-outlined text-[14px]">verified</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">Verified cook</span>
+              </span>
+              <span class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-on-surface font-label shadow-sm tabular-nums">
+                <span class="material-symbols-outlined text-[14px] text-soft-orange" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">4.9</span>
+              </span>
+              <button type="button" aria-label="Add Molokhia with Chicken to cart" class="absolute bottom-2.5 right-2.5 h-10 w-10 rounded-full bg-primary text-on-primary shadow-md flex items-center justify-center hover:bg-terracotta transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[20px]">add</span>
+              </button>
+            </div>
+            <div class="p-3.5 flex flex-col gap-1 flex-1 justify-between">
+              <div>
+                <h3 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">Molokhia with Chicken</h3>
+                <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant">Om Ahmed&#39;s Kitchen · Egyptian</p>
+              </div>
+              <footer class="pt-2 flex items-center justify-between">
+                <span data-design-text-token="label-lg" class="font-headline text-label-lg text-primary tabular-nums">EGP 145</span>
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface-variant tabular-nums">35 min</span>
+              </footer>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- All Meals Grid -->
+      <section id="all-meals" class="px-page-margin flex flex-col gap-gutter-md">
+        <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">All meals</h2>
+
+        <div class="grid grid-cols-1 gap-gutter-lg">
+          <!-- Meal 1: Mixed Mahshi -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-card bg-surface-container border border-line overflow-hidden shadow-[0_6px_20px_-4px_rgba(42,33,28,0.08)] flex flex-col">
+            <div class="relative aspect-[16/10] bg-soft-fill overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCSxVUD-L0rKPU77bpuspCsF9_hH46vs2pUUoQTIO1YJZYhRkM2gKNwS23SnQoQ5j4Gq8WjJ3Woua1-e2HcaID38bwlby0zxmpkblFAf1cWohqKr20rTDY1W7nv-07CU6kjvfFmvsHEtnk3KR6j6QwFr70qT3r58_N0fUpV619X674mqFiOo2rUJPtcOQckPAo0Gs8VadBzLXVwl_87s_mQ4mSqNMorwYbZlYUsQyT175TWs3QJ" alt="Mixed Mahshi stuffed grape leaves and zucchini" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-success font-label shadow-sm">
+                <span class="material-symbols-outlined text-[14px]">verified</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">Verified cook</span>
+              </span>
+              <span class="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-on-surface font-label shadow-sm tabular-nums">
+                <span class="material-symbols-outlined text-[14px] text-soft-orange" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">4.9</span>
+              </span>
+              <button type="button" aria-label="Add Mixed Mahshi to cart" class="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-primary text-on-primary shadow-md flex items-center justify-center hover:bg-terracotta transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[20px]">add</span>
+              </button>
+            </div>
+            <div class="p-4 flex flex-col gap-1">
+              <h3 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">Mixed Mahshi</h3>
+              <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant">Hoda&#39;s Home Table · Oriental</p>
+              <footer class="pt-2 flex items-center justify-between">
+                <span data-design-text-token="label-lg" class="font-headline text-label-lg text-primary tabular-nums">EGP 130</span>
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface-variant tabular-nums">30 min</span>
+              </footer>
+            </div>
+          </article>
+
+          <!-- Meal 2: Feteer Meshaltet -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-card bg-surface-container border border-line overflow-hidden shadow-[0_6px_20px_-4px_rgba(42,33,28,0.08)] flex flex-col">
+            <div class="relative aspect-[16/10] bg-soft-fill overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCC3M5SMLmIGlDe01tTi_g_CIWWt2DCqlb0oRz0SJyGcUJA9FvgR7KwSpZSZK0dUUu_cl6a1skau5a6GSWaCqwaWSwWVEGAkP3baA3mGZ5ZcT0QPjtCaonBQKXtK3jEatL3gwdTAuJxx8IKr26lguwincvv1uyrkurvGL818xKYoFcZMaTHusgXDcTiETBB2uhR5SryYIYaowieBO1W-ZkCv8wfTCz3UW7radC8vmv-PuPxn-6_" alt="Golden flaky Feteer Meshaltet with honey and white cheese" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-success font-label shadow-sm">
+                <span class="material-symbols-outlined text-[14px]">verified</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">Verified cook</span>
+              </span>
+              <span class="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-on-surface font-label shadow-sm tabular-nums">
+                <span class="material-symbols-outlined text-[14px] text-soft-orange" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">4.7</span>
+              </span>
+              <button type="button" aria-label="Add Feteer Meshaltet to cart" class="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-primary text-on-primary shadow-md flex items-center justify-center hover:bg-terracotta transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[20px]">add</span>
+              </button>
+            </div>
+            <div class="p-4 flex flex-col gap-1">
+              <h3 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">Feteer Meshaltet</h3>
+              <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant">Om Ahmed&#39;s Kitchen · Bakery</p>
+              <footer class="pt-2 flex items-center justify-between">
+                <span data-design-text-token="label-lg" class="font-headline text-label-lg text-primary tabular-nums">EGP 110</span>
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface-variant tabular-nums">20 min</span>
+              </footer>
+            </div>
+          </article>
+
+          <!-- Meal 3: Basbousa -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-card bg-surface-container border border-line overflow-hidden shadow-[0_6px_20px_-4px_rgba(42,33,28,0.08)] flex flex-col">
+            <div class="relative aspect-[16/10] bg-soft-fill overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCEZCoSORoLR44P1kksOy8smA2pfV_KRIgMMzvf_37ptV9TtVFvrqNcJLZefKxRUEdB9v30sqh4wb3J2sRXQYGQBA6YyIdo9svKwwbTIaub2eO6pimYaKLrf3heP3nK1kzRAthQpGDSrXvGC4ej3CZ_juCB1SiCQRvzk-sfAadcTiNAPTRZatWN6NLn2YYgJAQ3MsEf7vack4N1unAttHijgvJJoTqX1amjAU7pIdlq2RXFEjxY9loS" alt="Almond Basbousa semolina cake" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-success font-label shadow-sm">
+                <span class="material-symbols-outlined text-[14px]">verified</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">Verified cook</span>
+              </span>
+              <span class="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-on-surface font-label shadow-sm tabular-nums">
+                <span class="material-symbols-outlined text-[14px] text-soft-orange" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span data-design-text-token="label-sm" class="text-label-sm">4.9</span>
+              </span>
+              <button type="button" aria-label="Add Almond Basbousa to cart" class="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-primary text-on-primary shadow-md flex items-center justify-center hover:bg-terracotta transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[20px]">add</span>
+              </button>
+            </div>
+            <div class="p-4 flex flex-col gap-1">
+              <h3 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">Almond Basbousa</h3>
+              <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant">Hoda&#39;s Home Table · Desserts</p>
+              <footer class="pt-2 flex items-center justify-between">
+                <span data-design-text-token="label-lg" class="font-headline text-label-lg text-primary tabular-nums">EGP 65</span>
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface-variant tabular-nums">15 min</span>
+              </footer>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom 5-Tab Navigation Bar -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 inset-x-0 z-40 flex justify-center pointer-events-none">
+      <div class="w-full max-w-[390px] bg-surface-container border-t border-line px-2 py-2 shadow-[0_-4px_16px_rgba(42,33,28,0.06)] pointer-events-auto">
+        <div role="tablist" class="grid grid-cols-5 gap-1">
+          <button role="tab" aria-selected="true" class="flex flex-col items-center justify-center gap-0.5 py-1 text-primary">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Home</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">shopping_bag</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Cart</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Orders</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Plans</span>
+          </button>
+          <button role="tab" aria-selected="false" class="flex flex-col items-center justify-center gap-0.5 py-1 text-on-surface-variant">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Account</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+
+</body></html>
