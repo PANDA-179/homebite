@@ -3,20 +3,36 @@
 import { get, post, del, qs } from '../api.js';
 import { html, render, on, $, formData, toast, money, stars, plate, checks, options, empty, head, owner, day, date, raw } from '../ui.js';
 import { refreshNav } from '../app.js';
+import { flyToCart, pop } from '../motion.js';
 
 let OPTIONS;
 export const loadOptions = async () => (OPTIONS ||= await get('/meal/options'));
 
-export const mealCard = m => html`
+// Meal card: big food, rating on the picture, one-tap "+" for customers (adds 1 portion).
+export const mealCard = (m, quick = false) => html`
   <a class="meal" href="#/meal/${m.id}">
-    ${plate(m, m.cook && m.cook.verified ? html`<span class="pill ok tag">Verified cook</span>` : '')}
+    ${plate(m, [m.cook && m.cook.verified ? html`<span class="pill ok tag">✓ Verified cook</span>` : '',
+      m.rating ? html`<span class="rate">${Number(m.rating).toFixed(1)}</span>` : '',
+      quick ? html`<button class="quick" type="button" data-quick="${m.id}" aria-label="Add one ${m.name} to cart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>` : ''])}
     <div class="body">
       <div class="name">${m.name}</div>
       <div class="small muted">${m.cook ? m.cook.name : ''} · ${m.cuisine}</div>
-      <div class="tags">${(m.dietLabels || []).map(d => html`<span class="pill">${d}</span>`)}</div>
-      <div class="meta"><span class="price">${money(m.price)}</span>${stars(m.rating)}</div>
+      <div class="facts" style="margin-top:auto;padding-top:6px"><b>${money(m.price)}</b>${m.prepMinutes ? html`<span class="dot"></span>${m.prepMinutes} min` : ''}${(m.dietLabels || []).slice(0, 1).map(d => html`<span class="dot"></span>${d}`)}</div>
     </div>
   </a>`;
+
+// Add to cart with feedback: a plate flies to the cart, the badge pops. A cart holds one cook, so ask before replacing it.
+async function addToCart(m, portions, btn) {
+  try { await post('/ordering/cart', { mealId: m.id, portions }); }
+  catch (err) {
+    if (err.status !== 409 || !confirm(err.message + '\n\nReplace your cart with this meal?')) { toast(err.message, true); return false; }
+    await post('/ordering/cart', { mealId: m.id, portions, replace: true });
+  }
+  await flyToCart(btn); await refreshNav();
+  toast(`${portions} × ${m.name} added to cart`); return true;
+}
+
+const art = (name, cuisine) => plate({ name, cuisine });
 
 // FR-02.1 Search · FR-02.2 Filter by cuisine · FR-02.3 by price · FR-02.4 by area and diet · FR-02.6 hide my allergens
 async function home({ app, user, query }) {
@@ -24,23 +40,46 @@ async function home({ app, user, query }) {
   const f = Object.fromEntries(query);
   const diets = f.diets ? f.diets.split(',') : [];
   const meals = await get('/meal/meals' + qs({ q: f.q, cuisine: f.cuisine, min: f.min, max: f.max, area: f.area, diets, hideAllergens: f.hideAllergens }));
+  const quick = !!user && user.role === 'customer';
+  const filtered = ['q', 'cuisine', 'min', 'max', 'area', 'diets', 'hideAllergens'].some(k => f[k]);
+  const more = ['min', 'max', 'diets', 'hideAllergens'].filter(k => f[k]).length;
+  const link = cuisine => { const s = new URLSearchParams(query); cuisine ? s.set('cuisine', cuisine) : s.delete('cuisine'); return '#/' + (s.toString() ? '?' + s : ''); };
+  const cooks = new Set(meals.map(m => m.cook && m.cook.id)).size;
+  const top = [...meals].filter(m => m.rating).sort((a, b) => b.rating - a.rating).slice(0, 8);
   render(app, html`
-  ${head(user ? `Hungry, ${user.name.split(' ')[0]}?` : 'Home-cooked meals near you', 'Every cook on HomeBite is checked by our team before they can sell.', owner('Marawan', 'FR-02'))}
-  <div class="side">
-    <form class="card" id="flt" aria-label="Filters">
-      <div class="field"><label for="q">Search</label><input id="q" name="q" type="search" placeholder="Koshari, pasta..." value="${f.q || ''}"></div>
-      <div class="field"><label for="c">Cuisine</label><select id="c" name="cuisine">${options(opt.cuisines, f.cuisine, 'Any cuisine')}</select></div>
-      <div class="field"><label>Price (EGP)</label><div class="row" style="flex-wrap:nowrap"><input name="min" type="number" min="0" placeholder="Min" value="${f.min || ''}" aria-label="Minimum price"><input name="max" type="number" min="0" placeholder="Max" value="${f.max || ''}" aria-label="Maximum price"></div></div>
-      <div class="field"><label for="a">Delivery area</label><select id="a" name="area">${options(opt.areas, f.area, 'Any area')}</select></div>
-      <div class="field"><label>Diet</label><div class="checks">${checks('diets', opt.diets, diets)}</div></div>
-      ${user && user.role === 'customer' ? html`<label class="check"><input type="checkbox" name="hideAllergens" value="1" ${f.hideAllergens ? raw('checked') : ''}>Hide meals with my allergens</label>` : ''}
-      <div class="row" style="margin-top:14px"><button class="btn primary" type="submit">Show meals</button><a class="btn ghost" href="#/">Clear</a></div>
-    </form>
-    <div>
-      <p class="small muted" style="margin-top:0">${meals.length} meal${meals.length === 1 ? '' : 's'} found</p>
-      ${meals.length ? html`<div class="meals">${meals.map(mealCard)}</div>` : empty('No meals match these filters. Try fewer filters.')}
-    </div>
-  </div>`);
+  <form id="flt" aria-label="Search and filters">
+    <section class="hero2">
+      <div>
+        <span class="kicker">Alamein · real home kitchens</span>
+        <h1>${user ? `Hungry, ${user.name.split(' ')[0]}?` : 'Home-cooked meals near you'}</h1>
+        <p>Every cook on HomeBite is checked by our team before they can sell. Order today, eat like home.</p>
+        <div class="search">
+          <input id="q" name="q" type="search" placeholder="Search Koshari, pasta, molokhia..." value="${f.q || ''}" aria-label="Search meals">
+          <select id="a" name="area" aria-label="Delivery area">${options(opt.areas, f.area, 'Any area')}</select>
+          <button class="btn primary" type="submit">Find food</button>
+        </div>
+        <div class="hero-stats"><span><b>${meals.length}</b>meals today</span><span><b>${cooks}</b>home cooks</span><span><b>Cash</b>on delivery</span></div>
+      </div>
+      <div class="hero-art" aria-hidden="true"><span class="p1">${art('Koshari', 'Egyptian')}</span><span class="p2">${art('Salad', 'Healthy')}</span><span class="p3">${art('Basbousa', 'Desserts')}</span></div>
+    </section>
+    <input type="hidden" name="cuisine" value="${f.cuisine || ''}">
+    <nav class="chips" aria-label="Cuisines">
+      <a class="chip ${!f.cuisine ? 'on' : ''}" href="${link('')}" ${!f.cuisine ? raw('aria-current="page"') : ''}><i>${art('All', '')}</i>All</a>
+      ${opt.cuisines.map(c => html`<a class="chip ${f.cuisine === c ? 'on' : ''}" href="${link(c)}" ${f.cuisine === c ? raw('aria-current="page"') : ''}><i>${art(c, c)}</i>${c}</a>`)}
+    </nav>
+    <details class="filters" ${more ? raw('open') : ''}>
+      <summary><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>More filters${more ? html` <span class="badge">${more}</span>` : ''}</summary>
+      <div class="card">
+        <div class="field"><label>Price (EGP)</label><div class="row" style="flex-wrap:nowrap"><input name="min" type="number" min="0" placeholder="Min" value="${f.min || ''}" aria-label="Minimum price"><input name="max" type="number" min="0" placeholder="Max" value="${f.max || ''}" aria-label="Maximum price"></div></div>
+        <div class="field"><label>Diet</label><div class="checks">${checks('diets', opt.diets, diets)}</div></div>
+        <div class="field">${quick ? html`<label class="check" style="margin-top:22px"><input type="checkbox" name="hideAllergens" value="1" ${f.hideAllergens ? raw('checked') : ''}>Hide meals with my allergens</label>` : ''}
+          <div class="row" style="margin-top:12px"><button class="btn primary sm" type="submit">Apply</button><a class="btn ghost sm" href="#/">Clear all</a></div></div>
+      </div>
+    </details>
+  </form>
+  ${!filtered && top.length ? html`<div class="sec"><h2>Top rated this week</h2>${owner('Marawan', 'FR-02, FR-14.3')}</div><div class="rail">${top.map(m => mealCard(m, quick))}</div>` : ''}
+  <div class="sec"><h2>${filtered ? `${meals.length} meal${meals.length === 1 ? '' : 's'} found` : 'All meals'}</h2>${filtered ? html`<a href="#/">Clear filters</a>` : owner('Marawan', 'FR-02')}</div>
+  ${meals.length ? html`<div class="meals">${meals.map(m => mealCard(m, quick))}</div>` : empty('No meals match these filters. Try fewer filters.', html`<a class="btn primary" href="#/">Show all meals</a>`)}`);
   on(app, 'submit', '#flt', (e, form) => {
     e.preventDefault(); const d = formData(form);
     const s = new URLSearchParams();
@@ -48,6 +87,17 @@ async function home({ app, user, query }) {
     if (d.diets.length) s.set('diets', d.diets.join(','));
     if (d.hideAllergens && d.hideAllergens.length) s.set('hideAllergens', '1');
     location.hash = '#/' + (s.toString() ? '?' + s : '');
+  });
+  bindQuick(app, meals);
+}
+
+function bindQuick(app, meals) {
+  on(app, 'click', '[data-quick]', async (e, b) => {
+    e.preventDefault(); e.stopPropagation();
+    const m = meals.find(x => x.id === b.dataset.quick); if (!m || b.disabled) return;
+    b.disabled = true;
+    if (await addToCart(m, 1, b)) { b.classList.add('done'); pop(b); setTimeout(() => b.classList.remove('done'), 1200); }
+    b.disabled = false;
   });
 }
 
@@ -63,9 +113,8 @@ async function meal({ app, params, user }) {
   render(app, html`
   <p class="small"><a href="#/">All meals</a> / <a href="#/cook/${m.cook.id}">${m.cook.name}</a></p>
   <div class="grid g2" style="align-items:start">
-    <div class="stack">
-      <div class="card" style="padding:0;overflow:hidden">${plate(m)}</div>
-      <div class="card"><h2>Reviews</h2><p>${stars(m.ratings.average)} <span class="muted small">${m.ratings.count} review${m.ratings.count === 1 ? '' : 's'}</span></p>${reviewList(m.ratings.reviews, user)}</div>
+    <div class="stack meal-pic">
+      <div class="meal-hero card" style="padding:0">${plate(m, m.cook.verified ? html`<span class="pill ok tag">✓ Verified cook</span>` : '')}</div>
     </div>
     <div class="stack">
       <div class="card">
@@ -76,11 +125,10 @@ async function meal({ app, params, user }) {
         <div class="tags" style="margin-top:10px">${(m.dietLabels || []).map(d => html`<span class="pill">${d}</span>`)}</div>
         ${mine.length ? html`<div class="alert bad" style="margin-top:12px">Contains ${mine.join(', ')}, which is in your allergy list.</div>` : ''}
         ${user && user.role === 'customer' ? html`
-        <form id="add" class="row" style="margin-top:16px;flex-wrap:nowrap">
-          <label for="pp" class="sr" style="margin:0">Portions</label>
-          <input id="pp" name="portions" type="number" min="1" max="50" value="1" style="width:90px">
-          <button class="btn primary" type="submit" style="flex:1">Add to cart</button>
-          <button class="btn" type="button" data-fav="meal" title="Save to favorites">Save</button>
+        <form id="add" class="addbar">
+          <div class="stepper"><button type="button" data-step="-1" aria-label="One less">−</button><label for="pp" class="sr" style="margin:0">Portions</label><input id="pp" name="portions" type="number" min="1" max="50" value="1"><button type="button" data-step="1" aria-label="One more">+</button></div>
+          <button class="btn primary" type="submit"><span>Add to cart</span><span id="addTotal">${money(m.price)}</span></button>
+          <button class="btn icon-fav" type="button" data-fav="meal" title="Save to favorites" aria-label="Save to favorites"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg></button>
         </form>` : !user ? html`<p style="margin-top:14px"><a class="btn primary" href="#/login?next=${encodeURIComponent('#/meal/' + m.id)}">Log in to order</a></p>` : ''}
       </div>
       <div class="card">
@@ -96,23 +144,21 @@ async function meal({ app, params, user }) {
         <h3 style="margin-top:14px">Next open time slots</h3>
         <div class="slots">${m.slots.length ? m.slots.map(s => html`<span class="slot" style="cursor:default">${day(s.date)} ${s.start}${s.discount ? html` <span class="pill acc">-${s.discount}%</span>` : ''}</span>`) : html`<span class="muted">No open slots this week.</span>`}</div>
       </div>
+      <div class="card"><h2>Reviews</h2><p>${stars(m.ratings.average)} <span class="muted small">${m.ratings.count} review${m.ratings.count === 1 ? '' : 's'}</span></p>${reviewList(m.ratings.reviews, user)}</div>
     </div>
   </div>`);
+  const pp = $('#pp', app), sum = () => { const t = $('#addTotal', app); if (t) { t.textContent = money(m.price * Math.max(1, Number(pp.value) || 1)); pop(t, 'bump'); } };
+  on(app, 'click', '[data-step]', (e, b) => { pp.value = Math.min(50, Math.max(1, (Number(pp.value) || 1) + Number(b.dataset.step))); sum(); });
+  on(app, 'input', '#pp', sum);
   on(app, 'submit', '#add', async (e, f) => {
-    e.preventDefault(); const portions = Number(formData(f).portions);
-    try { await post('/ordering/cart', { mealId: m.id, portions }); }
-    catch (err) {
-      if (err.status !== 409 || !confirm(err.message + '\n\nReplace your cart with this meal?')) { toast(err.message, true); return; }
-      await post('/ordering/cart', { mealId: m.id, portions, replace: true });
-    }
-    toast(`${portions} × ${m.name} added to cart`); refreshNav();
+    e.preventDefault(); await addToCart(m, Number(formData(f).portions), e.submitter || $('[type=submit]', f));
   });
   bindFav(app, () => ({ kind: 'meal', refId: m.id }));
   bindReport(app);
 }
 
 function bindFav(app, what) {
-  on(app, 'click', '[data-fav]', async () => { await post('/meal/favorites', what()); toast('Saved to favorites'); });
+  on(app, 'click', '[data-fav]', async (e, b) => { await post('/meal/favorites', what()); b.classList.add('faved'); pop(b); toast('Saved to favorites'); });
 }
 function bindReport(app) {
   on(app, 'click', '[data-report]', async (e, b) => { await post(`/meal/reviews/${b.dataset.report}/report`); b.replaceWith('Reported. An admin will check it.'); });
@@ -132,10 +178,11 @@ async function cook({ app, params, user }) {
     <p class="small muted" style="margin:10px 0 0">Delivers to ${c.serviceAreas.join(', ') || 'no area yet'} · Specialties: ${c.specialties.join(', ') || 'not set'}</p>
   </div>
   <h2>Menu</h2>
-  ${c.menu.length ? html`<div class="meals">${c.menu.map(m => mealCard({ ...m, rating: 0 }))}</div>` : empty('No meals on the menu right now.')}
+  ${c.menu.length ? html`<div class="meals">${c.menu.map(m => mealCard({ ...m, rating: 0, cook: { name: c.kitchenName, verified: c.verified } }, user && user.role === 'customer'))}</div>` : empty('No meals on the menu right now.')}
   <h2 style="margin-top:26px">What customers say</h2>
   <div class="card">${reviewList(c.rating.reviews, user)}</div>`);
   bindFav(app, () => ({ kind: 'cook', refId: c.id }));
+  bindQuick(app, c.menu.map(m => ({ ...m, cook: { name: c.kitchenName } })));
   bindReport(app);
 }
 

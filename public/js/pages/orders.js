@@ -5,6 +5,7 @@ import { get, post, put } from '../api.js';
 import { html, render, on, $, formData, toast, money, options, checks, empty, head, owner, status, day, dateTime, WEEKDAYS, raw } from '../ui.js';
 import { refreshNav } from '../app.js';
 import { loadOptions } from './browse.js';
+import { pop } from '../motion.js';
 
 const fulfil = (opt, d, cur = {}) => html`
   <div class="field"><label>Delivery or pickup</label><div class="checks">
@@ -56,9 +57,10 @@ async function cart({ app }) {
       <div class="row between"><span>Meals</span><span>${money(t.subtotal)}</span></div>
       ${t.discount ? html`<div class="row between"><span>Last-portions offer (${t.discountPct}%)</span><span>-${money(t.discount)}</span></div>` : ''}
       <div class="row between"><span>${ch.option === 'pickup' ? 'Pickup' : 'Delivery fee'}</span><span>${money(t.fee)}</span></div>
-      <hr class="hr"><div class="row between"><b>Total</b><b style="font-size:20px">${money(t.total)}</b></div>
+      <hr class="hr"><div class="row between"><b>Total</b><b id="tot" style="font-size:20px;display:inline-block">${money(t.total)}</b></div>
       <p class="tiny muted">Cash on delivery or pickup. No card needed.</p>
       <button class="btn primary" type="button" data-place style="width:100%;margin-top:8px">Send order to the cook</button>`);
+    pop($('#tot', app), 'bump');
   };
   await total();
   on(app, 'change', '#co', async (e) => {
@@ -78,6 +80,11 @@ async function cart({ app }) {
   });
 }
 
+// Order tracker: where the order is now (pending → completed). Rejected or cancelled orders show only their pill.
+const STEPS = [['pending', 'Sent'], ['confirmed', 'Accepted'], ['preparing', 'Cooking'], ['ready', 'Ready'], ['completed', 'Done']];
+const track = st => { const at = STEPS.findIndex(x => x[0] === st); if (at < 0) return '';
+  return html`<div class="track" aria-label="Order progress: ${st}">${STEPS.map(([, label], i) => html`<div class="st ${i <= at ? 'done' : ''} ${i === at && at < 4 ? 'now' : ''}" style="--s:${i}"><i>${i < at || at === 4 ? '✓' : i + 1}</i>${label}</div>`)}</div>`; };
+
 // FR-04.4 Track order status · FR-04.5 Cancel · FR-14.1/14.2 rate a finished meal · FR-12.1 complaint
 async function myOrders({ app }) {
   const list = (await get('/ordering/orders')).filter(o => o.status !== 'draft').sort((a, b) => String(b.placedAt).localeCompare(String(a.placedAt)));
@@ -87,6 +94,7 @@ async function myOrders({ app }) {
   ${list.length ? html`<div class="stack">${list.map(o => html`
     <article class="card">
       <div class="row between"><div><b>${o.cookName}</b> <span class="muted small">· ${o.id}</span></div>${status(o.status)}</div>
+      ${track(o.status)}
       <p class="small muted" style="margin:6px 0">${o.option === 'pickup' ? 'Pickup' : 'Delivery to ' + o.area} · ${o.slotLabel}${o.recurringId ? ' · repeat order' : ''}${o.planId ? ' · from a meal plan' : ''}</p>
       ${o.pickupAddress ? html`<p class="small">Pickup address: ${o.pickupAddress}</p>` : ''}
       <div class="list">${o.items.map(i => html`<div class="row between"><span>${i.portions} × ${i.name}</span>
