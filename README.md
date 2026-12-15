@@ -97,5 +97,9 @@ The three ports of the Level 0 C4 diagram are the three API routers. Each Level 
 
 ## Deployment
 
-Any free Node host works (for example Render): build command `npm install`, start command `npm start`,
-and the environment variables `SHEETS_URL` and `SHEETS_TOKEN`. The host sets `PORT` itself.
+The app runs free on Render. `render.yaml` holds the settings: on render.com choose **New → Blueprint**
+and pick this repo, or open https://render.com/deploy?repo=https://github.com/PANDA-179/homebite.
+Build command `npm install`, start command `npm start`; the host sets `PORT` itself. Add the environment
+variables `SHEETS_URL` and `SHEETS_TOKEN` to use the Google Sheet. Without them the server keeps the data in
+`data/db.json` and adds the demo data when it starts. A free Render server sleeps after 15 minutes without
+visits, so the first visit after that takes about a minute.
