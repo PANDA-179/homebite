@@ -35,6 +35,8 @@ h1{font-size:clamp(26px,3.4vw,40px)}
 .hero-art>span{position:absolute;filter:drop-shadow(0 14px 18px rgba(0,0,0,.22))}
 .hero-art .plate,.chip .plate{background:none!important;aspect-ratio:1;overflow:visible}
 .hero-art .plate svg{width:100%}
+.hero-art .plate img,.chip .plate img{border-radius:50%;box-shadow:0 0 0 4px #fff}
+.chip i .plate:has(img){width:56px;height:56px}
 .hero-art .p1{width:170px;right:16%;top:6px;animation:float 6s ease-in-out infinite}
 .hero-art .p2{width:104px;right:0;top:96px;animation:float 7s ease-in-out -2s infinite}
 .hero-art .p3{width:78px;right:52%;top:118px;animation:float 5.5s ease-in-out -1s infinite}

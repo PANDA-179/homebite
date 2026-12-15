@@ -32,7 +32,10 @@ async function addToCart(m, portions, btn) {
   toast(`${portions} × ${m.name} added to cart`); return true;
 }
 
-const art = (name, cuisine) => plate({ name, cuisine });
+// Hero plates and cuisine chips use the meal photos (public/img/meals); the label sits next to them, so alt is empty.
+const PIC = { All: 'koshari', Koshari: 'koshari', Salad: 'bowl', Basbousa: 'basbousa', Egyptian: 'molokhia', Oriental: 'mahshi', Italian: 'lasagna',
+  Asian: 'salad', Healthy: 'bowl', Desserts: 'basbousa', Bakery: 'feteer', Seafood: 'pasta' };
+const art = (name, cuisine) => plate(PIC[name] ? { name: '', photo: `/img/meals/${PIC[name]}.jpg` } : { name, cuisine });
 
 // FR-02.1 Search · FR-02.2 Filter by cuisine · FR-02.3 by price · FR-02.4 by area and diet · FR-02.6 hide my allergens
 async function home({ app, user, query }) {
