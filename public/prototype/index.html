@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeBite · clickable prototype</title>
+<style>
+  :root { --ink:#2b2b2b; --mut:#777; --line:#cfcfcf; --box:#f3f3f3; --acc:#C8553D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: #e9e9e9; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; }
+  .bar b { margin-right: 8px; } .bar small { color: var(--mut); margin-left: auto; }
+  .frame { max-width: 980px; margin: 20px auto; background: #fff; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
+  .top { display: flex; gap: 14px; align-items: center; padding: 12px 18px; border-bottom: 2px solid var(--ink); flex-wrap: wrap; }
+  .logo { font-weight: 800; } .nav { display: flex; gap: 12px; flex-wrap: wrap; }
+  .nav a, .bar a { color: var(--ink); } .nav a.on { color: var(--acc); font-weight: 700; }
+  .page { padding: 18px; } h1 { margin: 0 0 4px; font-size: 24px; } .sub { color: var(--mut); margin: 0 0 14px; }
+  .tag { display: inline-block; font-size: 12px; border: 1px dashed var(--mut); border-radius: 99px; padding: 1px 8px; color: var(--mut); }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .box { background: var(--box); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-height: 60px; }
+  .box h3 { margin: 0 0 6px; font-size: 15px; } .box p { margin: 0 0 8px; color: var(--mut); font-size: 13px; }
+  .img { height: 80px; border-radius: 6px; margin-bottom: 8px; background: repeating-linear-gradient(45deg, #ddd 0 8px, #e8e8e8 8px 16px); }
+  .hot { display: inline-block; margin: 4px 6px 0 0; padding: 6px 12px; border: 2px solid var(--acc); color: var(--acc); border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 13px; }
+  .hot.fill { background: var(--acc); color: #fff; }
+  .field { height: 32px; border: 1px solid var(--line); border-radius: 6px; background: #fff; margin: 4px 0 8px; padding: 6px 8px; color: var(--mut); font-size: 13px; }
+  .note { margin-top: 14px; font-size: 13px; color: var(--mut); border-top: 1px dashed var(--line); padding-top: 10px; }
+  @media (max-width: 600px) { .frame { margin: 0; border-radius: 0; border-width: 0 0 2px; } }
+</style>
+</head>
+<body>
+<div class="bar"><b>HomeBite prototype</b><a href="#login">Start</a> · <a href="#home">Customer</a> · <a href="#k-orders">Cook</a> · <a href="#a-home">Admin</a><small>Low-fi wireframe. Click the orange buttons.</small></div>
+<div class="frame"><div class="top"><span class="logo">● HomeBite</span><nav class="nav" id="nav"></nav></div><div class="page" id="page"></div></div>
+<script>
+// Each screen: role (which nav), title, sub, tag (FR and owner), boxes [title, text, [[label, screen, fill?]...], picture?]
+const NAV = {
+  guest: [['Log in', 'login'], ['Register', 'register']],
+  customer: [['Meals', 'home'], ['Favorites', 'favs'], ['Cart', 'cart'], ['My orders', 'orders'], ['Meal plans', 'plans'], ['Alerts', 'alerts'], ['Log out', 'login']],
+  cook: [['Orders', 'k-orders'], ['Menu', 'k-menu'], ['Capacity', 'k-cap'], ['Costs', 'k-costs'], ['Report', 'k-report'], ['Delivery', 'k-del'], ['Verification', 'k-verify'], ['Log out', 'login']],
+  admin: [['Overview', 'a-home'], ['Cook checks', 'a-apps'], ['Disclosures', 'a-disc'], ['Complaints', 'a-comp'], ['Reviews', 'a-rev'], ['Decision log', 'a-log'], ['Log out', 'login']]
+};
+const S = {
+  login: ['guest', 'Log in', 'Email and password. Locked for 15 minutes after 5 wrong tries.', 'FR-01 · Marawan', [
+    ['Login form', 'Email · Password', [['Log in as customer', 'home', 1], ['Log in as cook', 'k-orders', 1], ['Log in as admin', 'a-home', 1]]],
+    ['No account?', 'Customers and cooks sign up here.', [['Register', 'register'], ['Forgot password', 'reset']]]]],
+  register: ['guest', 'Create account', 'Choose customer or cook.', 'FR-01.1 · Marawan', [
+    ['Sign-up form', 'Name · Email · Phone · Password · Role', [['Create account', 'home', 1], ['Back to log in', 'login']]]]],
+  reset: ['guest', 'Reset password', 'We send a 6-digit code to your phone or email.', 'FR-01.3 · Marawan', [
+    ['Step 1', 'Email', [['Send code', 'reset2', 1]]]]],
+  reset2: ['guest', 'Reset password', 'Enter the code and a new password.', 'FR-01.3 · Marawan', [
+    ['Step 2', 'Code · New password', [['Save and log in', 'login', 1]]]]],
+  home: ['customer', 'Meals near you', 'Filter by cuisine, price, area and diet. Hide meals with my allergens.', 'FR-02 · Marawan', [
+    ['Filters', 'Search · Cuisine · Price · Area · Diet · Hide my allergens', [['Apply', 'home']]],
+    ['Koshari · EGP 85', 'Om Ahmed ✓ verified · ★ 4.5', [['Open meal', 'meal', 1]], 1],
+    ['Mahshi · EGP 120', 'Om Ahmed ✓ verified · ★ 4.0', [['Open meal', 'meal', 1]], 1],
+    ['Chicken Bowl · EGP 140', 'Chef Karim ✓ verified', [['Open meal', 'meal', 1]], 1]]],
+  meal: ['customer', 'Koshari', 'Ingredients, allergens, calories, portions left and time slots.', 'FR-02.4 · Marawan', [
+    ['Details', 'Ingredients · Allergens: gluten · ~620 kcal · 8 portions left today', [['Add to cart', 'cart', 1], ['Save to favorites', 'favs']], 1],
+    ['Cook', 'Om Ahmed · Smouha · ★ 4.5 (12 reviews)', [['See cook page', 'cook']]],
+    ['Reviews', 'Stars and comments. Report a bad review.', [['Report review', 'meal']]]]],
+  cook: ['customer', "Om Ahmed's Kitchen", 'Bio, areas, full menu and rating.', 'FR-02.5 · Marawan', [
+    ['Menu', 'Koshari · Mahshi · Feteer', [['Open Koshari', 'meal', 1], ['Save cook', 'favs']]]]],
+  favs: ['customer', 'Favorites', 'Saved meals and cooks.', 'FR-13 · Marawan', [
+    ['Koshari', 'EGP 85', [['Open', 'meal', 1], ['Remove', 'favs']], 1]]],
+  cart: ['customer', 'Your cart', 'One order is for one cook. The cook accepts it before cooking.', 'FR-04 · Mohamed · FR-17 · Youssef', [
+    ['Meals', '2 × Koshari · change portions', [['Update', 'cart']]],
+    ['Delivery or pickup', 'Area + fee, or pickup window · time slot · instructions', [['Choose slot', 'cart']]],
+    ['Total', 'Meals EGP 170 · Delivery EGP 20 · Total EGP 190 · cash', [['Send order to the cook', 'orders', 1]]],
+    ['Repeat every week', 'Pick days. We create the order 2 days before.', [['Set up repeat', 'plans']]]]],
+  orders: ['customer', 'My orders', 'Track status. Cancel before cooking starts.', 'FR-04.4 · Mohamed', [
+    ['Koshari · pending', 'Waiting for the cook', [['Cancel order', 'orders']]],
+    ['Mahshi · completed', 'Delivered', [['Rate', 'rate', 1], ['Report a problem', 'complain']]]]],
+  rate: ['customer', 'Rate Mahshi', 'Only after a completed order. One review per meal.', 'FR-14 · Marawan', [
+    ['Review', '★★★★★ · comment', [['Post review', 'orders', 1]]]]],
+  complain: ['customer', 'Report a problem', 'The admin team follows up.', 'FR-12.1 · Youssef', [
+    ['Complaint', 'What happened?', [['Send', 'orders', 1]]]]],
+  plans: ['customer', 'Meal plans', 'Household size, budget, cuisines, diets, allergies → plans within budget.', 'FR-03 · Mohamed · FR-09', [
+    ['Preferences', 'Household · Budget · Days', [['Make plans', 'plans2', 1]]],
+    ['Repeat orders', 'Every Sun and Wed · Stop', [['Stop', 'plans']]]]],
+  plans2: ['customer', 'Your plans', 'Each plan shows its days and total cost.', 'FR-03.5 · Mohamed', [
+    ['Plan A · EGP 980', '7 days · no peanuts', [['Order this plan', 'orders', 1]]],
+    ['Plan B · EGP 1,120', '7 days', [['Order this plan', 'orders', 1]]]]],
+  alerts: ['customer', 'Notifications', 'Order status, offers, allergy alerts.', 'FR-15 · Mohamed', [
+    ['Order accepted', 'Om Ahmed accepted your order', [['Mark all read', 'alerts']]]]],
+  'k-orders': ['cook', 'Orders', 'Accept to reserve the portions in the slot.', 'FR-07 · Aly', [
+    ['New request', '2 × Koshari · Tue 12:00', [['Accept', 'k-orders2', 1], ['Reject with reason', 'k-orders']]],
+    ['History', 'Filter by customer', [['Filter', 'k-orders']]]]],
+  'k-orders2': ['cook', 'Orders', 'Move each order forward.', 'FR-07.3 · Aly', [
+    ['In progress', 'Koshari · confirmed', [['Preparing', 'k-orders2'], ['Ready', 'k-orders2'], ['Completed', 'k-orders', 1]]]]],
+  'k-menu': ['cook', 'Menu', 'Add meals, publish, save as template.', 'FR-05 · Aly', [
+    ['Koshari · published', 'EGP 85 · photo', [['Edit', 'k-menu'], ['Recipe', 'k-recipe', 1], ['Unpublish', 'k-menu']], 1],
+    ['Add a meal', 'Name · price · cuisine · diet', [['Add, then recipe', 'k-recipe', 1]]]]],
+  'k-recipe': ['cook', 'Recipe and allergens', 'Changes to a published meal go to an admin first.', 'FR-10 · Loay', [
+    ['Ingredients', 'rice 400g · lentils 200g · + add line', [['Save recipe', 'k-menu', 1]]],
+    ['Allergens', 'gluten · cross-contact note · ~620 kcal', []]]],
+  'k-cap': ['cook', 'Capacity', 'Working hours, portions per day, 7-day calendar.', 'FR-06 · FR-16 · Aly', [
+    ['Working hours', 'Days · from · to · slot hours', [['Save and build slots', 'k-cap', 1]]],
+    ['Calendar', 'open · full · closed · last portions', [['Close slot', 'k-cap'], ['Offer last portions', 'k-cap']]]]],
+  'k-costs': ['cook', 'Costs and profit', 'Ingredient prices, packaging, delivery → profit per meal.', 'FR-08 · FR-18 · Loay', [
+    ['Ingredient prices', 'rice EGP 0.04/g', [['Save price', 'k-costs', 1]]],
+    ['Koshari profit', 'Price 85 · cost 41 · profit 44', []]]],
+  'k-report': ['cook', 'Sales report', 'Completed orders by week. Best sellers.', 'FR-20 · Loay', [
+    ['This month', '32 orders · EGP 3,400 sales · EGP 1,500 profit', [['Change dates', 'k-report']]]]],
+  'k-del': ['cook', 'Delivery and pickup', 'Pickup address, windows, delivery areas and fees.', 'FR-17 · Youssef', [
+    ['Areas', 'Smouha EGP 20 · Alamein EGP 20 · + add', [['Save', 'k-del', 1]]]]],
+  'k-verify': ['cook', 'Verification', 'Send ID and health certificate. An admin checks them.', 'FR-11 · Youssef', [
+    ['Documents', 'National ID · Health certificate (PDF, JPG, PNG)', [['Send', 'k-verify', 1]]]]],
+  'a-home': ['admin', 'Admin', 'Users, open items, suspend a user, run repeat orders.', 'FR-12 · Youssef', [
+    ['Numbers', '120 customers · 14 cooks · 2 open complaints', [['Cook checks', 'a-apps', 1], ['Complaints', 'a-comp']]],
+    ['Users', 'Suspend / restore', [['Suspend', 'a-home']]]]],
+  'a-apps': ['admin', 'Cook checks', 'Approve to give the verified badge.', 'FR-11 · Youssef', [
+    ['Salma Youssef', 'ID + health certificate', [['Approve', 'a-log', 1], ['Reject with reason', 'a-apps']]]]],
+  'a-disc': ['admin', 'Disclosure changes', 'Before / after ingredients and allergens.', 'FR-19 · Youssef', [
+    ['Koshari', '+ sesame paste', [['Approve and alert customers', 'a-log', 1], ['Return to cook', 'a-disc']]]]],
+  'a-comp': ['admin', 'Complaints', 'Change status; the customer is notified.', 'FR-12.2 · Youssef', [
+    ['Late and cold', 'open → in progress → resolved', [['Save status', 'a-comp', 1]]]]],
+  'a-rev': ['admin', 'Reported reviews', 'Hide a review that breaks the rules.', 'FR-14.4 · Youssef', [
+    ['★ “This cook is a scam!!!”', 'Reported by the cook', [['Hide review', 'a-rev', 1]]]]],
+  'a-log': ['admin', 'Decision log', 'Every admin decision, newest first.', 'FR-19.5 · Youssef', [
+    ['Log', 'time · kind · item · decision · comment', [['Back to overview', 'a-home', 1]]]]]
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function show() {
+  const id = location.hash.slice(1) || 'login', s = S[id] || S.login;
+  const [role, title, sub, tag, boxes] = s;
+  document.getElementById('nav').innerHTML = NAV[role].map(([l, t]) => `<a href="#${t}" class="${t === id ? 'on' : ''}">${esc(l)}</a>`).join('');
+  document.getElementById('page').innerHTML = `<h1>${esc(title)}</h1><p class="sub">${esc(sub)}</p><span class="tag">${esc(tag)}</span>
+    <div class="grid" style="margin-top:14px">${boxes.map(([h, p, links, img]) => `<div class="box">${img ? '<div class="img"></div>' : ''}<h3>${esc(h)}</h3><p>${esc(p)}</p>
+      ${links.map(([l, t, f]) => `<a class="hot ${f ? 'fill' : ''}" href="#${t}">${esc(l)}</a>`).join('')}</div>`).join('')}</div>
+    <p class="note">Screen “${esc(id)}” · ${Object.keys(S).length} screens · the real site follows this flow.</p>`;
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', show); show();
+</script>
+</body>
+</html>

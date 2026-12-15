@@ -7,7 +7,7 @@ CSE251 Software Engineering, Alamein International University. Bonus project, bu
 |---|---|
 | Live site | _add after deployment_ |
 | Demo video | _add after recording_ |
-| Clickable prototype | _add link_ |
+| Clickable prototype | `/prototype/` on the live site (30 linked screens, low-fi) |
 
 ## Team
 
