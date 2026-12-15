@@ -104,6 +104,13 @@ function build() {
     [karim.id]: [['chicken', 160, 'kg'], ['rice', 45, 'kg'], ['zucchini', 5, 'pcs'], ['pepper', 6, 'pcs'], ['yogurt', 70, 'kg'], ['pasta', 40, 'kg'], ['shrimp', 450, 'kg'], ['cream', 120, 'l'], ['garlic', 120, 'kg'],
       ['peanuts', 140, 'kg'], ['carrot', 2, 'pcs'], ['beef', 420, 'kg'], ['milk', 40, 'l'], ['cheese', 220, 'kg'], ['tomato sauce', 30, 'l']] };
   for (const [cookId, list] of Object.entries(costs)) list.forEach(([n, c, u]) => finance.costs.setUnitCost(cookId, n, c, u));
+  // meal photos: public/img/meals/<key>.jpg|png|webp (made in Google Stitch). No file = the drawn plate.
+  const fs = require('fs'), path = require('path');
+  const picDir = path.join(__dirname, '../../public/img/meals');
+  for (const [key, m] of Object.entries(meals)) {
+    const ext = ['jpg', 'jpeg', 'png', 'webp'].find(e => fs.existsSync(path.join(picDir, `${key}.${e}`)));
+    if (ext) Object.assign(m, store.update('meals', m.id, { photo: `/img/meals/${key}.${ext}` }).rec);
+  }
   Object.values(meals).forEach(m => { if (m.cookId !== salma.id) finance.costs.setMealCosts(m.cookId, m.id, { packaging: 8, delivery: 10 }); });
 
   // past completed orders, so the dashboard (FR-20) and reviews (FR-14) have data
