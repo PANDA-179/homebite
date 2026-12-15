@@ -1,0 +1,154 @@
+// Data store (the "DB" boxes of the PM2 class diagrams: IOrderDB, ISlotDB, IVerificationDB ...).
+// Google Sheets is the database: every table is one tab of the sheet, every row is one record.
+// The server talks to the sheet through the Apps Script web app in sheets/Code.gs (SHEETS_URL).
+// Without SHEETS_URL it falls back to a local JSON file (data/db.json) so the app runs offline.
+//
+// Reads come from an in-memory copy of the sheet that is refreshed every few seconds, so a change
+// made by hand in the sheet shows up on the website. Every write changes the copy first and is
+// then sent to the sheet, so the change appears in the sheet live.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+// One tab per table. The comment says which service owns the data (PM2 Level 1).
+const TABLES = [
+  'users', 'addresses',                                   // User Service
+  'applications',                                         // Verification Service
+  'cooks', 'meals',                                       // Catalog Service
+  'recipes', 'disclosures', 'decisions',                  // Ingredient Service
+  'favorites', 'reviews',                                 // Feedback Service
+  'householdPrefs', 'plans', 'recurring',                 // Meal Planning Service
+  'orders',                                               // Order Service
+  'slots', 'dailyPortions', 'workingHours',               // Capacity Service
+  'deliverySettings',                                     // Delivery Service
+  'ingredientCosts', 'mealCosts',                         // Finance Service
+  'notifications',                                        // Notification Service
+  'complaints'                                            // Complaint Service
+];
+
+const SHEETS_URL = process.env.SHEETS_URL || '';
+const SHEETS_TOKEN = process.env.SHEETS_TOKEN || '';
+const FILE = path.join(__dirname, '..', '..', 'data', 'db.json');
+if (!SHEETS_URL) fs.mkdirSync(path.dirname(FILE), { recursive: true });   // a fresh clone has no data/ folder yet
+const REFRESH_MS = Number(process.env.SHEETS_REFRESH_MS || 8000);
+
+let db = {};
+let version = 0;           // goes up on every local write, so an older sheet copy never replaces newer data
+let pending = 0;           // writes not yet saved in the sheet
+let queue = Promise.resolve();
+const mode = SHEETS_URL ? 'google-sheets' : 'local-json';
+
+function emptyDb() { const d = {}; TABLES.forEach(t => (d[t] = [])); return d; }
+function newId(prefix) { return prefix + '_' + crypto.randomBytes(4).toString('hex'); }
+function now() { return new Date().toISOString(); }
+
+// Values that are lists or objects are stored as JSON text in one cell.
+function decode(row) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (typeof v === 'string' && /^[\[{]/.test(v)) { try { out[k] = JSON.parse(v); continue; } catch (e) { /* keep text */ } }
+    out[k] = v;
+  }
+  return out;
+}
+function encode(row) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) out[k] = (v !== null && typeof v === 'object') ? JSON.stringify(v) : v;
+  return out;
+}
+
+async function sheets(body) {
+  const res = await fetch(SHEETS_URL, {
+    method: 'POST', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ ...body, token: SHEETS_TOKEN })
+  });
+  const text = await res.text();
+  let json;
+  try { json = JSON.parse(text); } catch (e) { throw new Error('Google Sheets did not answer with JSON: ' + text.slice(0, 120)); }
+  if (!json.ok) throw new Error('Google Sheets: ' + json.error);
+  return json;
+}
+
+// Runs the remote writes one after another, in the order they happened.
+function persist(task) {
+  pending++;
+  const p = queue.then(task).finally(() => { pending--; });
+  queue = p.catch(err => console.error('[store] write failed:', err.message));
+  return p;
+}
+
+let saveTimer = null;
+function saveLocal() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => fs.writeFileSync(FILE, JSON.stringify(db, null, 1)), 50);
+  return Promise.resolve();
+}
+
+async function load() {
+  if (mode === 'google-sheets') {
+    const v = version;
+    const { data } = await sheets({ action: 'getAll', tables: TABLES });
+    if (v !== version) return;   // something was written meanwhile: keep the newer copy
+    const d = emptyDb();
+    for (const t of TABLES) d[t] = (data[t] || []).filter(r => r.id).map(decode);
+    db = d;
+  } else {
+    db = fs.existsSync(FILE) ? { ...emptyDb(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')) } : emptyDb();
+  }
+}
+
+function startRefresh() {
+  if (mode !== 'google-sheets') return;
+  setInterval(() => {
+    if (pending > 0) return;
+    queue = queue.then(() => (pending === 0 ? load() : null)).catch(err => console.error('[store] refresh failed:', err.message));
+  }, REFRESH_MS);
+}
+
+// ---- reads (from the copy) ----
+function all(table) { return db[table] || []; }
+function get(table, id) { return all(table).find(r => r.id === id) || null; }
+function find(table, pred) { return all(table).filter(pred); }
+function findOne(table, pred) { return all(table).find(pred) || null; }
+
+// ---- writes (copy first, then the sheet) ----
+let batching = false;
+function save(task) { return batching ? Promise.resolve() : mode === 'google-sheets' ? persist(task) : saveLocal(); }
+// Runs many writes in memory and sends them to the sheet in one go (used by the seed).
+async function batch(fn) {
+  batching = true;
+  try { fn(); } finally { batching = false; }
+  await replaceAll(db);
+}
+function insert(table, row, prefix) {
+  const rec = { id: row.id || newId(prefix || table.slice(0, 3)), ...row, createdAt: row.createdAt || now() };
+  db[table].push(rec); version++;
+  const done = save(() => sheets({ action: 'insert', table, row: encode(rec) }));
+  return { rec, done };
+}
+function update(table, id, patch) {
+  const rec = get(table, id);
+  if (!rec) return { rec: null, done: Promise.resolve() };
+  Object.assign(rec, patch, { updatedAt: now() }); version++;
+  const done = save(() => sheets({ action: 'update', table, id, row: encode(rec) }));
+  return { rec, done };
+}
+function remove(table, id) {
+  db[table] = all(table).filter(r => r.id !== id); version++;
+  const done = save(() => sheets({ action: 'delete', table, id }));
+  return { done };
+}
+// Replaces every table at once (used by the seed).
+async function replaceAll(data) {
+  db = { ...emptyDb(), ...data }; version++;
+  if (mode === 'google-sheets') {
+    const enc = {};
+    for (const t of TABLES) enc[t] = (db[t] || []).map(encode);
+    await sheets({ action: 'replaceAll', data: enc });
+  } else {
+    fs.writeFileSync(FILE, JSON.stringify(db, null, 1));
+  }
+}
+
+module.exports = { TABLES, mode, load, startRefresh, all, get, find, findOne, insert, update, remove, replaceAll, batch, newId, now };

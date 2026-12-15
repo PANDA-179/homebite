@@ -1,0 +1,12 @@
+{
+  "name": "homebite",
+  "version": "1.0.0",
+  "description": "HomeBite: homemade food marketplace and meal planning platform (CSE251, AIU)",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "seed": "node --env-file-if-exists=.env server/db/seed.js --reset"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": { "express": "^4.21.2" }
+}
