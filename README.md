@@ -5,10 +5,10 @@ CSE251 Software Engineering, Alamein International University. Bonus project, bu
 
 | Link | |
 |---|---|
-| Live site | _add after deployment_ |
+| Live site | https://homebite-henna.vercel.app |
 | Demo video | _add after recording_ |
-| Clickable prototype | `/prototype/` on the live site (30 linked screens, low-fi) |
-| Hi-fi screens | `/prototype/design.html` (30 screens designed in Google Stitch, PNGs in `public/prototype/screens/`, source HTML in `docs/stitch/`) |
+| Clickable prototype | https://homebite-henna.vercel.app/prototype/ (30 linked screens, low-fi) |
+| Hi-fi screens | https://homebite-henna.vercel.app/prototype/design.html (30 screens designed in Google Stitch, PNGs in `public/prototype/screens/`, source HTML in `docs/stitch/`) |
 
 ## Team
 
