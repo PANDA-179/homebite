@@ -28,7 +28,9 @@ const TABLES = [
 
 const SHEETS_URL = process.env.SHEETS_URL || '';
 const SHEETS_TOKEN = process.env.SHEETS_TOKEN || '';
-const FILE = path.join(__dirname, '..', '..', 'data', 'db.json');
+// On Vercel (serverless) only /tmp can be written, and each instance has its own copy.
+const SERVERLESS = !!process.env.VERCEL;
+const FILE = SERVERLESS ? path.join(require('os').tmpdir(), 'homebite-db.json') : path.join(__dirname, '..', '..', 'data', 'db.json');
 if (!SHEETS_URL) fs.mkdirSync(path.dirname(FILE), { recursive: true });   // a fresh clone has no data/ folder yet
 const REFRESH_MS = Number(process.env.SHEETS_REFRESH_MS || 8000);
 
@@ -36,6 +38,7 @@ let db = {};
 let version = 0;           // goes up on every local write, so an older sheet copy never replaces newer data
 let pending = 0;           // writes not yet saved in the sheet
 let queue = Promise.resolve();
+let loadedAt = 0;          // when the copy was last read from the sheet
 const mode = SHEETS_URL ? 'google-sheets' : 'local-json';
 
 function emptyDb() { const d = {}; TABLES.forEach(t => (d[t] = [])); return d; }
@@ -80,6 +83,7 @@ function persist(task) {
 
 let saveTimer = null;
 function saveLocal() {
+  if (SERVERLESS) { fs.writeFileSync(FILE, JSON.stringify(db)); return Promise.resolve(); }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => fs.writeFileSync(FILE, JSON.stringify(db, null, 1)), 50);
   return Promise.resolve();
@@ -93,6 +97,7 @@ async function load() {
     const d = emptyDb();
     for (const t of TABLES) d[t] = (data[t] || []).filter(r => r.id).map(decode);
     db = d;
+    loadedAt = Date.now();
   } else {
     db = fs.existsSync(FILE) ? { ...emptyDb(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')) } : emptyDb();
   }
@@ -105,6 +110,15 @@ function startRefresh() {
     queue = queue.then(() => (pending === 0 ? load() : null)).catch(err => console.error('[store] refresh failed:', err.message));
   }, REFRESH_MS);
 }
+
+// Serverless has no timers between requests: a request re-reads the sheet when the copy is old.
+function refresh() {
+  if (mode !== 'google-sheets' || pending > 0 || Date.now() - loadedAt < REFRESH_MS) return Promise.resolve();
+  loadedAt = Date.now();
+  return (queue = queue.then(() => (pending === 0 ? load() : null)).catch(err => console.error('[store] refresh failed:', err.message)));
+}
+// Resolves when every write has reached the sheet (a serverless function may stop right after it answers).
+function idle() { return pending > 0 ? queue : Promise.resolve(); }
 
 // ---- reads (from the copy) ----
 function all(table) { return db[table] || []; }
@@ -151,4 +165,4 @@ async function replaceAll(data) {
   }
 }
 
-module.exports = { TABLES, mode, load, startRefresh, all, get, find, findOne, insert, update, remove, replaceAll, batch, newId, now };
+module.exports = { TABLES, mode, SERVERLESS, load, startRefresh, refresh, idle, all, get, find, findOne, insert, update, remove, replaceAll, batch, newId, now };
