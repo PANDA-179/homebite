@@ -13,6 +13,9 @@ const TO_BASE = { g: ['kg', 1 / 1000], kg: ['kg', 1], ml: ['l', 1 / 1000], l: ['
 const COST_UNITS = ['kg', 'l', 'pcs'];
 const money = n => Math.round(n * 100) / 100;
 const key = s => String(s || '').toLowerCase().trim();
+// Match names rather than legacy ASCII-only IDs, which collapsed Arabic names to "-".
+const unitCost = (cookId, name) => store.findOne('ingredientCosts', c =>
+  c.cookId === cookId && key(c.ingredient) === name);
 
 // ---- ICostLine (PM2 Figure 12): every cost is one line; a new cost type is a new class ----
 class IngredientCost { constructor(v) { this.v = v; } get label() { return 'Ingredients'; } amount() { return this.v; } }
@@ -25,15 +28,14 @@ class CostManager {
   setUnitCost(cookId, name, cost, unit) {
     const ing = key(name);
     if (!ing) fail(400, 'Write the ingredient name.');
-    if (cost === '' || cost === null || cost === undefined || isNaN(Number(cost))) fail(400, 'The unit cost cannot be empty.');
+    if (!String(cost ?? '').trim() || !Number.isFinite(Number(cost))) fail(400, 'Enter a valid unit cost.');
     if (Number(cost) < 0) fail(400, 'The unit cost cannot be negative.');
     if (!COST_UNITS.includes(unit)) fail(400, 'The cost unit is EGP per kg, per litre or per piece.');
-    const id = `ic_${cookId}_${ing.replace(/\W+/g, '-')}`;
-    const row = { id, cookId, ingredient: ing, cost: Number(cost), unit };
-    store.get('ingredientCosts', id) ? store.update('ingredientCosts', id, row) : store.insert('ingredientCosts', row);
-    // FR-18.4 Recalculate: every recipe of this cook that uses the ingredient
-    store.find('meals', m => m.cookId === cookId).forEach(m => this.updateRecipeCost(m.id));
-    return store.get('ingredientCosts', id);
+    // FR-18.4 Profit and report reads calculate from current prices, so there
+    // is no need to queue a Sheets write for every meal in the kitchen.
+    const existing = unitCost(cookId, ing);
+    const row = { cookId, ingredient: ing, cost: Number(cost), unit };
+    return existing ? store.update('ingredientCosts', existing.id, row).rec : store.insert('ingredientCosts', row, 'ic').rec;
   }
   listUnitCosts(cookId) { return store.find('ingredientCosts', c => c.cookId === cookId).sort((a, b) => a.ingredient.localeCompare(b.ingredient)); }
   // FR-18.3 Calculate Recipe Cost (from the quantities of FR-10.1)
@@ -43,7 +45,7 @@ class CostManager {
     if (!r || !meal) return { total: 0, perPortion: 0, lines: [], missing: [] };
     const lines = []; const missing = [];
     for (const l of r.lines) {
-      const c = store.get('ingredientCosts', `ic_${meal.cookId}_${key(l.ingredient).replace(/\W+/g, '-')}`);
+      const c = unitCost(meal.cookId, key(l.ingredient));
       const [base, f] = TO_BASE[l.unit] || ['?', 0];
       if (!c || c.unit !== base) { missing.push(l.ingredient); continue; }
       lines.push({ ingredient: l.ingredient, qty: l.qty, unit: l.unit, cost: money(Number(l.qty) * f * Number(c.cost)) });
@@ -51,20 +53,14 @@ class CostManager {
     const total = money(lines.reduce((s, l) => s + l.cost, 0));
     return { total, perPortion: money(total / Math.max(1, Number(r.portionsYield) || 1)), portions: Number(r.portionsYield) || 1, lines, missing };
   }
-  updateRecipeCost(mealId) {
-    const c = this.getRecipeCost(mealId);
-    const old = store.get('mealCosts', mealId);
-    const row = { id: mealId, mealId, ingredientPerPortion: c.perPortion };
-    return old ? store.update('mealCosts', mealId, row).rec : store.insert('mealCosts', { ...row, packaging: 0, delivery: 0 }).rec;
-  }
   // FR-08.1 Record Packaging Cost · FR-08.2 Record Delivery Cost
   setMealCosts(cookId, mealId, { packaging, delivery }) {
     const meal = store.get('meals', mealId);
     if (!meal || meal.cookId !== cookId) fail(404, 'Meal not found');
     const p = Number(packaging || 0), d = Number(delivery || 0);
-    if (p < 0 || d < 0 || isNaN(p) || isNaN(d)) fail(400, 'Costs cannot be negative.');
-    this.updateRecipeCost(mealId);
-    return store.update('mealCosts', mealId, { packaging: p, delivery: d }).rec;
+    if (p < 0 || d < 0 || !Number.isFinite(p) || !Number.isFinite(d)) fail(400, 'Enter valid non-negative costs.');
+    const row = { id: mealId, mealId, packaging: p, delivery: d };
+    return store.get('mealCosts', mealId) ? store.update('mealCosts', mealId, row).rec : store.insert('mealCosts', row).rec;
   }
   getMealCosts(mealId) { return store.get('mealCosts', mealId) || { packaging: 0, delivery: 0 }; }
 }
@@ -87,11 +83,17 @@ class ProfitManager {
 class ReportManager {
   // FR-20.1 count · FR-20.2 total sales · FR-20.3 total estimated profit · FR-20.4 weekly chart
   getSalesReport(cookId, from, to) {
+    if (from && to && from > to) fail(400, 'The start date cannot be after the end date.');
     const list = order.getCompletedOrders(cookId, from, to);
     let sales = 0, profit = 0; const weeks = {}; const perMeal = {};
+    const costsByMeal = new Map();
     for (const o of list) {
       const s = Number(o.subtotal || 0) - Number(o.discount || 0);
-      const p = o.items.reduce((t, i) => t + profits.profitPerPortion(i.mealId) * i.portions, 0) - Number(o.discount || 0);
+      // Actual sales use order-time prices. Unit costs are estimates at today's rates.
+      const p = o.items.reduce((total, i) => {
+        if (!costsByMeal.has(i.mealId)) costsByMeal.set(i.mealId, profits.getMealProfit(i.mealId).totalCost);
+        return total - costsByMeal.get(i.mealId) * i.portions;
+      }, s);
       sales += s; profit += p;
       const wk = weekStart(o.date);
       weeks[wk] = weeks[wk] || { week: wk, sales: 0, profit: 0, orders: 0 };

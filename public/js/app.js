@@ -124,5 +124,7 @@ icon();
 $('#menuBtn').onclick = e => { const open = $('#nav').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', open); };
 
 window.addEventListener('hashchange', route);
+// Clear the previous account's page if another tab logs in or out.
+window.addEventListener('storage', e => { if (e.key === 'hb_session' || e.key === null) route(); });
 window.addEventListener('unhandledrejection', e => { toast(e.reason && e.reason.message || 'Something went wrong.', true); });
 route();

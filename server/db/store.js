@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { AsyncLocalStorage } = require('node:async_hooks');
 
 // One tab per table. The comment says which service owns the data (PM2 Level 1).
 const TABLES = [
@@ -37,6 +38,8 @@ const REFRESH_MS = Number(process.env.SHEETS_REFRESH_MS || 8000);
 let db = {};
 const versions = new Map(); // never replace a tab modified while its read was in flight
 const loadedAt = new Map();
+const appliedAt = new Map();
+const writes = new AsyncLocalStorage();
 function changed(table) { versions.set(table, (versions.get(table) || 0) + 1); }
 let pending = 0;           // writes not yet saved in the sheet
 let queue = Promise.resolve();
@@ -75,11 +78,32 @@ async function sheets(body) {
 }
 
 // Runs the remote writes one after another, in the order they happened.
-function persist(task) {
+function persist(table, task) {
   pending++;
+  const change = { table };
+  writes.getStore()?.push(change);
   const p = queue.then(task).finally(() => { pending--; });
-  queue = p.catch(err => console.error('[store] write failed:', err.message));
+  // Keep the queue usable after a failure, but report the failure to the
+  // request that made this change and expire the optimistic copy.
+  queue = p.then(() => {
+    change.at = Date.now();
+    appliedAt.set(table, change.at);
+  }, err => {
+    loadedAt.delete(table);
+    change.failed = true;
+    console.error('[store] write failed:', err.message);
+  });
+  change.done = queue;
   return p;
+}
+
+// A subsequent request can land on another warm instance. A timestamp can
+// only expire an older tab, never provide data or extend a cache lifetime.
+function expireOlder(hints) {
+  for (const entry of String(hints || '').split(',')) {
+    const [table, value] = entry.split(':');
+    if (loadedAt.has(table) && Number(value) > appliedAt.get(table)) loadedAt.delete(table);
+  }
 }
 
 let saveTimer = null;
@@ -111,11 +135,13 @@ function refresh(tables = TABLES, force = false) {
     const missing = tables.filter(stale);
     if (!missing.length) return;
     const before = new Map(versions);
+    const started = Date.now();
     const { data } = await sheets({ action: 'getAll', tables: missing });
     for (const t of missing) {
       if (!Array.isArray(data?.[t])) throw new Error('Missing sheet: ' + t);
       if (before.get(t) !== versions.get(t)) continue;
       db[t] = data[t].filter(r => r.id).map(decode);
+      appliedAt.set(t, started);
       loadedAt.set(t, Date.now());
     }
   });
@@ -133,7 +159,7 @@ function findOne(table, pred) { return all(table).find(pred) || null; }
 
 // ---- writes (copy first, then the sheet) ----
 let batching = false;
-function save(task) { return batching ? Promise.resolve() : mode === 'google-sheets' ? persist(task) : saveLocal(); }
+function save(table, task) { return batching ? Promise.resolve() : mode === 'google-sheets' ? persist(table, task) : saveLocal(); }
 // Runs many writes in memory and sends them to the sheet in one go (used by the seed).
 async function batch(fn) {
   batching = true;
@@ -143,19 +169,19 @@ async function batch(fn) {
 function insert(table, row, prefix) {
   const rec = { id: row.id || newId(prefix || table.slice(0, 3)), ...row, createdAt: row.createdAt || now() };
   db[table].push(rec); changed(table);
-  const done = save(() => sheets({ action: 'insert', table, row: encode(rec) }));
+  const done = save(table, () => sheets({ action: 'insert', table, row: encode(rec) }));
   return { rec, done };
 }
 function update(table, id, patch) {
   const rec = get(table, id);
   if (!rec) return { rec: null, done: Promise.resolve() };
   Object.assign(rec, patch, { updatedAt: now() }); changed(table);
-  const done = save(() => sheets({ action: 'update', table, id, row: encode(rec) }));
+  const done = save(table, () => sheets({ action: 'update', table, id, row: encode(rec) }));
   return { rec, done };
 }
 function remove(table, id) {
   db[table] = all(table).filter(r => r.id !== id); changed(table);
-  const done = save(() => sheets({ action: 'delete', table, id }));
+  const done = save(table, () => sheets({ action: 'delete', table, id }));
   return { done };
 }
 // Replaces every table at once (used by the seed).
@@ -171,4 +197,5 @@ async function replaceAll(data) {
   }
 }
 
-module.exports = { TABLES, mode, SERVERLESS, load, startRefresh, refresh, idle, all, get, find, findOne, insert, update, remove, replaceAll, batch, newId, now };
+module.exports = { TABLES, mode, SERVERLESS, load, startRefresh, refresh, idle, expireOlder,
+  trackWrites: (changes, fn) => writes.run(changes, fn), all, get, find, findOne, insert, update, remove, replaceAll, batch, newId, now };

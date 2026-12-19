@@ -17,19 +17,22 @@ async function instance(t) {
   const root = path.resolve(__dirname, '../server') + path.sep;
   for (const file of Object.keys(require.cache)) if (file.startsWith(root)) delete require.cache[file];
   const url = await listen(t, require('../server').handler);
-  return async (route, token, body) => {
+  return async (route, token, body, changes) => {
     const res = await fetch(url + '/api' + route, {
       method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', ...(token && { authorization: 'Bearer ' + token }) },
+      headers: { 'content-type': 'application/json', ...(token && { authorization: 'Bearer ' + token }),
+        ...(changes && { 'x-homebite-updated': changes }) },
       body: JSON.stringify(body)
     });
-    return { status: res.status, data: await res.json(), cache: res.headers.get('cache-control') };
+    return { status: res.status, data: await res.json(), cache: res.headers.get('cache-control'),
+      changes: res.headers.get('x-homebite-updated') };
   };
 }
 
 async function setup(t) {
   const calls = [];
   const data = { users: [] };
+  const reject = new Set();
   process.env.VERCEL = '1';
   process.env.SHOW_RESET_CODE = '1';
   delete process.env.SESSION_SECRET;
@@ -40,6 +43,7 @@ async function setup(t) {
     for await (const chunk of req) text += chunk;
     const { action, table, tables, row } = JSON.parse(text);
     calls.push({ action, table, tables });
+    if (reject.has(table)) return res.end(JSON.stringify({ ok: false, error: 'Sheet unavailable' }));
     let result;
     if (action === 'getAll') {
       result = Object.fromEntries(tables.map(k => [k, data[k] || []]));
@@ -57,8 +61,36 @@ async function setup(t) {
   const credentials = { email: 'user@example.test', password: crypto.randomUUID() };
   data.users.push({ id: 'usr_1', email: credentials.email, role: 'customer', name: 'Test Customer',
     passHash: require('../server/services/user').hash(credentials.password), failed: 0, suspended: false });
-  return { a, credentials, data, calls };
+  return { a, credentials, data, calls, reject };
 }
+
+test('a customer sees a saved address when the next request lands on a warm second server', async t => {
+  const { a, credentials, calls } = await setup(t);
+  const b = await instance(t);
+  const { token } = (await a('/account/login', null, credentials)).data;
+  assert.equal((await b('/pages/customer', token)).data['/account/profile'].addresses.length, 0);
+  const saved = await a('/account/addresses', token, { text: 'Alamein test street' });
+  assert.equal(saved.status, 200);
+  const profile = (await b('/pages/customer', token, undefined, saved.changes)).data['/account/profile'];
+  assert.equal(profile.addresses.length, 1);
+  assert.deepEqual(calls.at(-1).tables, ['addresses']);
+});
+
+test('a failed Sheets write cannot appear as a successful save or a cached address', async t => {
+  const { a, credentials, reject } = await setup(t);
+  const { token } = (await a('/account/login', null, credentials)).data;
+  reject.add('addresses');
+  assert.equal((await a('/account/addresses', token, { text: 'Alamein test street' })).status, 503);
+  assert.deepEqual((await a('/account/profile', token)).data.addresses, []);
+});
+
+test('registration rejects missing passwords and follows the password hint', async t => {
+  const { a, data } = await setup(t);
+  const person = { name: 'New Customer', phone: '01234567890', email: 'person@example.test', role: 'customer' };
+  assert.equal((await a('/account/register', null, person)).status, 400);
+  assert.equal((await a('/account/register', null, { ...person, password: 'lettersOnly' })).status, 400);
+  assert.equal(data.users.length, 1);
+});
 
 test('a customer can open the cart and account on another server after login', async t => {
   const { a, credentials } = await setup(t);
@@ -77,6 +109,42 @@ test('a normal sign-in reads just users and does not write to Sheets', async t =
   const { a, credentials, calls } = await setup(t);
   assert.equal((await a('/account/login', null, credentials)).status, 200);
   assert.deepEqual(calls, [{ action: 'getAll', tables: ['users'], table: undefined }]);
+});
+
+test('role pages share one private Sheets read and enforce the same permissions as individual routes', async t => {
+  const { a, credentials, data, calls } = await setup(t);
+  for (const role of ['cook', 'admin']) {
+    data.users.push({ ...data.users[0], id: role, role, email: role + '@example.test' });
+  }
+  data.notifications = [{ id: 'private', userId: 'cook', text: 'Cook only', read: false }];
+  data.addresses = [{ id: 'addr', userId: 'usr_1', text: 'Customer only' }];
+  data.meals = [{ id: 'other', cookId: 'another', name: 'Separate menu' }];
+  for (const role of ['customer', 'cook', 'admin']) {
+    const client = await instance(t);
+    const { token } = (await client('/account/login', null, {
+      ...credentials, email: role === 'customer' ? credentials.email : role + '@example.test'
+    })).data;
+    const before = calls.length;
+    const pages = await client('/pages/' + role, token);
+    assert.equal(pages.status, 200);
+    assert.match(pages.cache, /private, no-store/);
+    assert.equal(calls.length, before + 1);
+    assert.ok(calls.at(-1).tables.length < 22);
+    assert.equal(Boolean(pages.data['/account/admin/summary']), role === 'admin');
+    assert.equal(Boolean(pages.data['/ordering/cook/orders']), role === 'cook');
+    assert.equal(Boolean(pages.data['/ordering/plans']), role === 'customer');
+    assert.ok(!JSON.stringify(pages.data).includes('passHash'));
+    if (role !== 'customer') assert.ok(!JSON.stringify(pages.data).includes('Customer only'));
+    if (role !== 'cook') assert.ok(!JSON.stringify(pages.data).includes('Cook only'));
+    for (const [route, expected] of Object.entries(pages.data)) {
+      const direct = await client(route, token);
+      assert.equal(direct.status, 200, route);
+      assert.deepEqual(direct.data, expected, route);
+    }
+    assert.equal((await client('/pages/' + (role === 'admin' ? 'cook' : 'admin'), token)).status, 403);
+    if (role === 'cook') assert.equal((await client('/meal/my/meals/other/recipe', token)).status, 404);
+  }
+  assert.equal((await a('/pages/customer')).status, 401);
 });
 
 test('logout revokes only that browser, including on a fresh server', async t => {

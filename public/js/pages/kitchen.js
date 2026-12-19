@@ -16,7 +16,8 @@ const orderItems = o => o.items.map(i => `${i.portions} × ${i.name}`).join(', '
 
 // FR-07.1 View requests · FR-07.2 Accept · FR-07.3 Reject with reason · FR-07.4 Update status · FR-07.5 Customer history
 async function orders({ app, query }) {
-  const [{ pending, active }, history] = await Promise.all([get('/ordering/cook/orders'), get('/ordering/cook/history' + (query.get('customer') ? '?customer=' + encodeURIComponent(query.get('customer')) : ''))]);
+  const [{ pending, active }, history, notice] = await Promise.all([get('/ordering/cook/orders'),
+    get('/ordering/cook/history' + (query.get('customer') ? '?customer=' + encodeURIComponent(query.get('customer')) : '')), banner()]);
   const card = (o, actions) => html`<article class="card">
     <div class="row between"><b>${o.customerName}</b>${status(o.status)}</div>
     <p class="small muted" style="margin:6px 0">${o.slotLabel} · ${o.option === 'pickup' ? 'Pickup (' + o.window + ')' : 'Delivery to ' + o.area}${o.recurringId ? ' · repeat order' : ''}${o.planId ? ' · meal plan' : ''}</p>
@@ -24,7 +25,7 @@ async function orders({ app, query }) {
     ${o.instructions ? html`<p class="small">Note: “${o.instructions}”</p>` : ''}
     <div class="row between"><b>${money(o.total)}</b><div class="row">${actions}</div></div></article>`;
   render(app, html`
-  ${await banner()}
+  ${notice}
   ${head('Orders', 'Accept a request to reserve its portions in the slot.', owner('Aly', 'FR-07'))}
   <div class="grid g2" style="align-items:start">
     <section class="stack"><h2>New requests <span class="pill warn">${pending.length}</span></h2>
@@ -57,15 +58,15 @@ const mealForm = (opt, m = {}) => html`
 
 // FR-05.1 Cook profile · FR-05.2 Photos · FR-05.3 Add meal · FR-05.4 Edit · FR-05.5 Publish / unpublish · FR-05.6 Templates
 async function menu({ app }) {
-  const [opt, prof, meals] = await Promise.all([loadOptions(), get('/meal/my/profile'), get('/meal/my/meals')]);
+  const [opt, prof, meals, notice] = await Promise.all([loadOptions(), get('/meal/my/profile'), get('/meal/my/meals'), banner()]);
   const live = meals.filter(m => !m.isTemplate), templates = meals.filter(m => m.isTemplate);
   render(app, html`
-  ${await banner()}
+  ${notice}
   ${head('Menu', 'Add meals, then add the recipe so allergens are declared before publishing.', owner('Aly', 'FR-05'))}
-  <div class="side" style="grid-template-columns:minmax(0,1fr) 360px">
+  <div class="side kitchen-menu">
     <section>
       ${live.length ? html`<div class="stack">${live.map(m => html`
-        <article class="card" style="display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:start">
+        <article class="card kitchen-meal">
           <div style="border-radius:10px;overflow:hidden">${plate(m)}</div>
           <div>
             <div class="row between"><h3 style="margin:0">${m.name}</h3>${m.published ? html`<span class="pill ok">Published</span>` : html`<span class="pill">Draft</span>`}</div>
@@ -113,13 +114,13 @@ async function menu({ app }) {
 
 // FR-16.1 Working hours · FR-16.2 Slots · FR-16.3 Calendar · FR-16.4 Close a slot · FR-06.1 Daily portions · FR-06.2 Slot limit · FR-06.7 Last portions
 async function capacity({ app }) {
-  const [cap, meals] = await Promise.all([get('/ordering/cook/capacity'), get('/meal/my/meals')]);
+  const [cap, meals, notice] = await Promise.all([get('/ordering/cook/capacity'), get('/meal/my/meals'), banner()]);
   const h = cap.hours || { days: [], from: '12:00', to: '20:00', slotHours: 2, maxPortions: 10 };
   const byDay = cap.calendar.reduce((m, s) => ((m[s.date] ||= []).push(s), m), {});
   const live = meals.filter(m => !m.isTemplate);
   const dates = [...new Set(cap.portions.map(p => p.date).concat(Object.keys(byDay)))].sort().slice(0, 7);
   render(app, html`
-  ${await banner()}
+  ${notice}
   ${head('Capacity', 'Set when you cook and how much. Customers only see open slots with portions left.', owner('Aly', 'FR-06, FR-16'))}
   <div class="grid g2" style="align-items:start">
     <form class="card" id="hrs">
@@ -166,7 +167,7 @@ async function capacity({ app }) {
       <div class="row">
         <label style="margin:0">Limit</label><input type="number" min="0" value="${s.maxPortions}" id="lim" style="width:90px"><button class="btn sm" data-act="limit">Save limit</button>
         ${s.state === 'closed' ? html`<button class="btn sm" data-act="open">Open slot</button>` : html`<button class="btn sm danger" data-act="close">Close slot</button>`}
-        <label style="margin:0">Discount %</label><input type="number" min="1" max="70" value="${s.discount || 20}" id="disc" style="width:80px"><button class="btn sm" data-act="last">Offer last portions</button>
+        <label style="margin:0">Discount %</label><input type="number" min="1" max="50" value="${s.discount || 20}" id="disc" style="width:80px"><button class="btn sm" data-act="last">Offer last portions</button>
       </div>`);
     box.dataset.id = s.id;
   });

@@ -28,20 +28,14 @@ app.get('/api/health', (req, res) => res.json({ ok: true, db: store.mode }));
 app.use('/api/account', require('./ports/account'));   // IAccount
 app.use('/api/meal', require('./ports/meal'));         // IMeal
 app.use('/api/ordering', require('./ports/ordering')); // IOrdering
-app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
-
-const pub = path.join(__dirname, '..', 'public');
-app.use(express.static(pub));
-app.get('*', (req, res) => res.sendFile(path.join(pub, 'index.html')));
-
-// errors -> { error } with the right status
-app.use((err, req, res, next) => {
+// Errors from API handlers use the same JSON shape.
+function handleError(err, req, res, next) {
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Bad request' });
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'The upload is too large.' });
   console.error(err);
   res.status(500).json({ error: 'Something went wrong. Try again.' });
-});
+}
 
 // Reads the database once (and adds the demo data if it is empty).
 let ready = null;
@@ -63,21 +57,41 @@ const catalogTables = ['users', 'applications', 'cooks', 'meals', 'recipes', 're
 const requestTables = new Map([
   ['POST /api/account/login', ['users']],
   ['POST /api/account/logout', ['users']],
-  ['GET /api/account/profile', ['users', 'addresses']],
-  ['GET /api/account/me', ['users', 'applications']],
-  ['GET /api/ordering/cart', ['users', 'orders', 'cooks', 'meals']],
-  ['GET /api/account/navigation', ['users', 'notifications', 'orders', 'meals']],
+  ['GET /api/account/verification', ['users', 'applications']],
+  ['GET /api/meal/admin/disclosures', ['users', 'disclosures', 'meals']],
   ['GET /api/meal/browse', catalogTables],
   ['GET /api/meal/meals', catalogTables],
   ['GET /api/meal/options', ['users', 'cooks']],
 ]);
+require('./ports/pages').mount(app, requestTables);
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+const pub = path.join(__dirname, '..', 'public');
+app.use(express.static(pub));
+app.get('*', (req, res) => res.sendFile(path.join(pub, 'index.html')));
+app.use(handleError);
+
+function tablesFor(req) {
+  const path = req.url.split('?')[0];
+  const known = requestTables.get(req.method + ' ' + path);
+  if (known || req.method !== 'GET') return known;
+  if (/^\/api\/meal\/cooks\/[^/]+$/.test(path)) return catalogTables;
+  if (/^\/api\/meal\/meals\/[^/]+$/.test(path)) return [...catalogTables, 'dailyPortions', 'slots', 'workingHours'];
+  if (/^\/api\/meal\/my\/meals\/[^/]+\/recipe$/.test(path)) return ['users', 'meals', 'recipes', 'disclosures'];
+  if (/^\/api\/meal\/my\/meals\/[^/]+\/profit$/.test(path)) return ['users', 'meals', 'recipes', 'ingredientCosts', 'mealCosts'];
+  if (/^\/api\/ordering\/delivery\/[^/]+$/.test(path)) return ['users', 'deliverySettings'];
+  if (/^\/api\/ordering\/slots\/[^/]+$/.test(path)) return ['users', 'slots', 'workingHours'];
+}
 
 async function handler(req, res) {
   try {
-    const tables = requestTables.get(req.method + ' ' + req.url.split('?')[0]);
+    if (req.headers.authorization) store.expireOlder(req.headers['x-homebite-updated']);
+    const tables = tablesFor(req);
     if (tables && store.mode === 'google-sheets') {
       await store.refresh(tables);
-      if (store.all('users').length) return app(req, res);
+      if (tables.includes('workingHours') && Date.now() - lastExtend > EXTEND_MS) extend();
+      const due = tables.includes('recurring') && Date.now() - lastTick > TICK_MS &&
+        store.all('recurring').some(r => r.active === true);
+      if (store.all('users').length && !due) return app(req, res);
     }
     await init();
     await store.refresh();

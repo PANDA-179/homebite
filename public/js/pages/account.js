@@ -84,7 +84,7 @@ async function reset({ app }) {
       <h3>2. Choose a new password</h3>
       <input type="hidden" name="email" id="e2">
       <div class="field"><label for="c">6-digit code</label><input id="c" name="code" inputmode="numeric" maxlength="6" required></div>
-      <div class="field"><label for="w">New password</label><input id="w" name="password" type="password" autocomplete="new-password" required></div>
+      <div class="field"><label for="w">New password</label><input id="w" name="password" type="password" autocomplete="new-password" required><p class="hint">At least 8 characters, with a letter and a number.</p></div>
       <p class="form-err" role="alert"></p>
       <button class="btn primary" type="submit">Save new password</button>
     </form>

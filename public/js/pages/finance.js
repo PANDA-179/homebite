@@ -5,7 +5,7 @@ import { html, render, on, $, $$, formData, toast, money, options, checks, empty
 import { loadOptions } from './browse.js';
 import { banner } from './kitchen.js';
 
-const line = (units, l = {}) => html`<div class="grid ln" style="grid-template-columns:minmax(0,1fr) 90px 90px 40px;gap:6px;margin-bottom:6px">
+const line = (units, l = {}) => html`<div class="grid ln">
   <input name="ingredient" value="${l.ingredient || ''}" placeholder="e.g. rice" aria-label="Ingredient">
   <input name="qty" type="number" min="0" step="any" value="${l.qty || ''}" placeholder="Qty" aria-label="Quantity">
   <select name="unit" aria-label="Unit">${options(units, l.unit || 'g')}</select>
@@ -15,7 +15,9 @@ const line = (units, l = {}) => html`<div class="grid ln" style="grid-template-c
 async function recipe({ app, params }) {
   const [opt, r, meals] = await Promise.all([loadOptions(), get(`/meal/my/meals/${params.id}/recipe`), get('/meal/my/meals')]);
   const meal = meals.find(m => m.id === params.id) || { name: 'Meal' };
-  const rc = r.recipe, last = r.changes.slice(-1)[0];
+  const last = r.changes.at(-1);
+  const editing = last && last.status !== 'approved';
+  const rc = editing ? { ...r.recipe, ...last.after } : r.recipe;
   render(app, html`
   <p class="small"><a href="#/kitchen/menu">Menu</a> / ${meal.name}</p>
   ${head('Recipe and allergens: ' + meal.name, 'Customers see the ingredients and allergens. Calories are estimated from the list.', owner('Loay', 'FR-10'))}
@@ -27,7 +29,7 @@ async function recipe({ app, params }) {
       <div id="lines">${(rc.lines.length ? rc.lines : [{}]).map(l => line(opt.units, l))}</div>
       <button type="button" class="btn sm" data-addline>Add ingredient</button>
       <div class="field" style="margin-top:14px"><label for="py">This batch makes how many portions?</label><input id="py" name="portionsYield" type="number" min="1" value="${rc.portionsYield || 1}" style="width:120px"></div>
-      <p class="small muted">Estimated: <b>${rc.kcalPerPortion || 0} kcal</b> per portion. ${r.nutrition.note}</p>
+      <p class="small muted">${editing ? 'Currently published estimate' : 'Estimated'} <b>${rc.kcalPerPortion || 0} kcal</b> per portion. ${r.nutrition.note}</p>
     </div>
     <div class="card">
       <h2>Allergens</h2>
@@ -40,6 +42,11 @@ async function recipe({ app, params }) {
   </form>`);
   on(app, 'click', '[data-addline]', () => $('#lines', app).insertAdjacentHTML('beforeend', toHtml(line(opt.units))));
   on(app, 'click', '[data-rm]', (e, b) => b.closest('.ln').remove());
+  on(app, 'change', '[name=allergens]', (e, box) => {
+    if (box.checked) for (const other of $$('[name=allergens]', app)) {
+      if (other !== box && (box.value === 'none' || other.value === 'none')) other.checked = false;
+    }
+  });
   on(app, 'submit', '#rf', async (e, f) => {
     e.preventDefault(); const err = $('.form-err', f); err.textContent = '';
     const lines = $$('.ln', f).map(el => ({ ingredient: $('[name=ingredient]', el).value, qty: Number($('[name=qty]', el).value), unit: $('[name=unit]', el).value })).filter(l => l.ingredient.trim());
@@ -54,18 +61,20 @@ const toHtml = v => { const d = document.createElement('div'); render(d, v); ret
 
 // FR-18.1 Unit cost · FR-18.2 Units · FR-18.3 Recipe cost · FR-18.4 Recalculate · FR-08.1 to 08.5 cost lines and profit
 async function costs({ app, query }) {
-  const [opt, list, meals] = await Promise.all([loadOptions(), get('/meal/my/costs'), get('/meal/my/meals')]);
+  const selected = query.get('meal');
+  const [opt, list, meals, notice, selectedProfit] = await Promise.all([loadOptions(), get('/meal/my/costs'),
+    get('/meal/my/meals'), banner(), selected && get(`/meal/my/meals/${encodeURIComponent(selected)}/profit`)]);
   const live = meals.filter(m => !m.isTemplate);
-  const pick = query.get('meal') || (live[0] || {}).id;
-  const p = pick ? await get(`/meal/my/meals/${pick}/profit`) : null;
+  const pick = selected || live[0]?.id;
+  const p = selectedProfit || (pick ? await get(`/meal/my/meals/${pick}/profit`) : null);
   const amt = l => (p.lines.find(x => x.label === l) || {}).amount || 0;
   render(app, html`
-  ${await banner()}
+  ${notice}
   ${head('Costs and profit', 'Enter what you pay for each ingredient. Every recipe that uses it is recalculated.', owner('Loay', 'FR-08, FR-18'))}
   <div class="grid g2" style="align-items:start">
     <div class="card">
       <h2>Ingredient prices</h2>
-      <form id="uc" class="grid" style="grid-template-columns:minmax(0,1fr) 100px 90px auto;gap:6px;align-items:end">
+      <form id="uc" class="grid">
         <div><label>Ingredient</label><input name="ingredient" list="ings" required></div>
         <div><label>Cost (EGP)</label><input name="cost" type="number" min="0" step="0.01" required></div>
         <div><label>Per</label><select name="unit">${options(opt.costUnits)}</select></div>
@@ -88,7 +97,7 @@ async function costs({ app, query }) {
         <p class="small muted" style="margin-top:10px">Recipe cost ${money(p.recipe.total)} for ${p.recipe.portions} portions = ${money(p.recipe.perPortion)} each.</p>
         <form id="mc" class="row" style="align-items:end">
           <div><label>Packaging / portion</label><input name="packaging" type="number" min="0" step="0.5" value="${amt('Packaging')}" style="width:130px"></div>
-          <div><label>Delivery / portion</label><input name="delivery" type="number" min="0" step="0.5" value="${amt('Delivery')}" style="width:130px"></div>
+          <div><label>Delivery / portion</label><input name="delivery" type="number" min="0" step="0.5" value="${amt('Delivery paid by the cook')}" style="width:130px"></div>
           <button class="btn">Update</button></form><p class="form-err"></p>` : empty('Add a meal first.')}
     </div>
   </div>`);
@@ -102,11 +111,11 @@ async function costs({ app, query }) {
 // FR-20.1 Sales total · FR-20.2 Profit total · FR-20.3 Weekly chart · FR-20.4 Best sellers · FR-20.5 Date range
 async function report({ app, query }) {
   const from = query.get('from') || '', to = query.get('to') || '';
-  const r = await get('/meal/my/report' + qs({ from, to }));
+  const [r, notice] = await Promise.all([get('/meal/my/report' + qs({ from, to })), banner()]);
   const max = Math.max(1, ...r.weekly.map(w => w.sales));
   render(app, html`
-  ${await banner()}
-  ${head('Sales report', 'Completed orders only. Weeks start on Saturday.', owner('Loay', 'FR-20'))}
+  ${notice}
+  ${head('Sales report', 'Completed orders only. Profit uses actual sales and current costs. Weeks start on Saturday.', owner('Loay', 'FR-20'))}
   <form id="rg" class="row card flat" style="margin-bottom:16px;align-items:end">
     <div><label>From</label><input name="from" type="date" value="${from}"></div><div><label>To</label><input name="to" type="date" value="${to}"></div>
     <button class="btn">Show</button><a class="btn ghost" href="#/kitchen/report">All time</a></form>
@@ -127,7 +136,12 @@ async function report({ app, query }) {
         ${r.bestSellers.map(b => html`<tr><td>${b.name}</td><td class="right">${b.portions}</td><td class="right">${money(b.sales)}</td></tr>`)}</tbody></table></div>` : empty('Nothing sold yet.')}
     </div>
   </div>`);
-  on(app, 'submit', '#rg', (e, f) => { e.preventDefault(); location.hash = '#/kitchen/report' + qs(formData(f)); });
+  on(app, 'submit', '#rg', (e, f) => {
+    e.preventDefault();
+    const dates = formData(f);
+    if (dates.from && dates.to && dates.from > dates.to) return toast('The start date cannot be after the end date.', true);
+    location.hash = '#/kitchen/report' + qs(dates);
+  });
 }
 
 export const routes = {

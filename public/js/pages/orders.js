@@ -7,30 +7,30 @@ import { refreshNav } from '../app.js';
 import { loadOptions } from './browse.js';
 import { pop } from '../motion.js';
 
-const fulfil = (opt, d, cur = {}) => html`
+const fulfil = d => html`
   <div class="field"><label>Delivery or pickup</label><div class="checks">
-    <label class="check"><input type="radio" name="option" value="delivery" ${cur.option !== 'pickup' ? raw('checked') : ''} ${d.deliveryAreas.length ? '' : raw('disabled')}>Delivery</label>
-    <label class="check"><input type="radio" name="option" value="pickup" ${cur.option === 'pickup' ? raw('checked') : ''} ${d.pickup ? '' : raw('disabled')}>Pickup</label></div></div>
-  <div class="field" data-for="delivery"><label for="ar">Area</label><select id="ar" name="area">${options(d.deliveryAreas.map(a => [a.area, `${a.area} (fee ${money(a.fee)})`]), cur.area)}</select></div>
-  <div class="field" data-for="pickup" hidden><label for="wi">Pickup window</label><select id="wi" name="window">${options(d.pickupWindows, cur.window)}</select></div>`;
-const showFor = form => { const o = (form.querySelector('[name=option]:checked') || {}).value; form.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== o; }); };
+    <label class="check"><input type="radio" name="option" value="delivery" ${raw(d.deliveryAreas.length ? 'checked' : 'disabled')}>Delivery</label>
+    <label class="check"><input type="radio" name="option" value="pickup" ${raw(!d.pickup ? 'disabled' : d.deliveryAreas.length ? '' : 'checked')}>Pickup</label></div></div>
+  <div class="field" data-for="delivery"><label for="ar">Area</label><select id="ar" name="area">${options(d.deliveryAreas.map(a => [a.area, `${a.area} (fee ${money(a.fee)})`]))}</select></div>
+  <div class="field" data-for="pickup" hidden><label for="wi">Pickup window</label><select id="wi" name="window">${options(d.pickupWindows)}</select></div>`;
+const showFor = form => { const o = form.elements.namedItem('option').value; form.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== o; }); };
 
 // FR-04.1 Choose meals · FR-04.2 Create order request · FR-04.3 Show total · FR-17.1 option · FR-17.4 fee · FR-17.5 slot and instructions · FR-09.1/09.2 repeat
 async function cart({ app }) {
-  const c = await get('/ordering/cart');
+  let c = await get('/ordering/cart');
   if (!c.items || !c.items.length) { render(app, html`${head('Your cart', '', owner('Mohamed', 'FR-04'))}${empty('Your cart is empty.', html`<a class="btn primary" href="#/">Browse meals</a>`)}`); return; }
   const [d, slots] = await Promise.all([get('/ordering/delivery/' + c.cookId), get('/ordering/slots/' + c.cookId)]);
   const byDay = slots.reduce((m, s) => ((m[s.date] ||= []).push(s), m), {});
   render(app, html`
   ${head('Your cart', 'One order is for one cook. The cook accepts it before cooking.', owner('Mohamed', 'FR-04'))}
-  <div class="side" style="grid-template-columns:minmax(0,1fr) 340px">
-    <form class="card" id="co" novalidate>
+  <div class="side" style="display:flex;flex-wrap:wrap">
+    <form class="card" id="co" style="flex:2 1 420px;min-width:0" novalidate>
       <h2>Meals</h2>
       <div class="list">${c.items.map(i => html`<div class="row between">
         <div><a href="#/meal/${i.mealId}"><b>${i.name}</b></a><div class="small muted">${money(i.price)} each</div></div>
         <div class="row"><input type="number" min="0" max="50" value="${i.portions}" data-item="${i.mealId}" aria-label="Portions of ${i.name}" style="width:80px"><b class="nowrap">${money(i.price * i.portions)}</b></div></div>`)}</div>
       <hr class="hr">
-      ${fulfil(null, d)}
+      ${fulfil(d)}
       <div class="field"><label>Time slot</label>
         ${Object.keys(byDay).length ? Object.entries(byDay).map(([dt, list]) => html`<p class="small muted" style="margin:8px 0 4px">${day(dt)}</p>
           <div class="slots">${list.map(s => html`<label class="slot"><input type="radio" name="slotId" value="${s.id}" style="margin-right:6px">${s.start}–${s.end} · ${s.left} left${s.discount ? html` <span class="pill acc">-${s.discount}%</span>` : ''}</label>`)}</div>`) : html`<p class="alert">This cook has no open slots right now.</p>`}
@@ -38,7 +38,7 @@ async function cart({ app }) {
       <div class="field"><label for="ins">Instructions for the cook</label><textarea id="ins" name="instructions" maxlength="300" placeholder="No onions, ring the bell..."></textarea></div>
       <p class="form-err" role="alert"></p>
     </form>
-    <div class="stack" style="position:sticky;top:80px">
+    <div class="stack" style="flex:1 1 300px;min-width:0;position:sticky;top:80px">
       <div class="card" id="sum"></div>
       <form class="card" id="rep">
         <div class="row between"><h3>Repeat every week</h3>${owner('Mohamed', 'FR-09')}</div>
@@ -50,9 +50,20 @@ async function cart({ app }) {
     </div>
   </div>`);
   const form = $('#co', app);
-  const total = async () => {
+  let expectedTotal, saving = false;
+  const round = n => Math.round(n * 100) / 100;
+  // Preview from the current quote. The server rechecks prices and capacity on submission.
+  const total = () => {
     showFor(form); const ch = formData(form);
-    const t = await post('/ordering/cart/total', { option: ch.option, area: ch.area, window: ch.window, slotId: ch.slotId });
+    if (!ch.option) {
+      $('#rep', app).hidden = true;
+      return render($('#sum', app), html`<p class="alert">This cook has no delivery or pickup options available.</p>`);
+    }
+    const discountPct = slots.find(s => s.id === ch.slotId)?.discount || 0;
+    const fee = ch.option === 'pickup' ? 0 : Number(d.deliveryAreas.find(a => a.area === ch.area)?.fee || 0);
+    const discount = round(c.subtotal * discountPct / 100);
+    expectedTotal = round(c.subtotal - discount + fee);
+    const t = { subtotal: c.subtotal, discountPct, discount, fee, total: expectedTotal };
     render($('#sum', app), html`<h3>Order total</h3>
       <div class="row between"><span>Meals</span><span>${money(t.subtotal)}</span></div>
       ${t.discount ? html`<div class="row between"><span>Last-portions offer (${t.discountPct}%)</span><span>-${money(t.discount)}</span></div>` : ''}
@@ -62,21 +73,48 @@ async function cart({ app }) {
       <button class="btn primary" type="button" data-place style="width:100%;margin-top:8px">Send order to the cook</button>`);
     pop($('#tot', app), 'bump');
   };
-  await total();
+  total();
+  function busy(value) {
+    saving = value;
+    app.querySelectorAll('[data-item], [data-place], #rep button').forEach(b => { b.disabled = value; });
+  }
+  on(app, 'submit', '#co', e => e.preventDefault());
   on(app, 'change', '#co', async (e) => {
-    if (e.target.dataset.item) { await put('/ordering/cart/' + e.target.dataset.item, { portions: Number(e.target.value) }); refreshNav(); return cart({ app }); }
-    total();
+    const input = e.target, id = input.dataset.item;
+    if (!id) { if (input.name !== 'instructions') total(); return; }
+    const previous = c.items.find(i => i.mealId === id).portions;
+    if (!input.value || !input.validity.valid) {
+      input.value = previous;
+      return toast('Choose a whole number from 0 to 50.', true);
+    }
+    busy(true);
+    try {
+      const updated = await put('/ordering/cart/' + id, { portions: Number(input.value) });
+      refreshNav();
+      if (!updated.items.length) return cart({ app });
+      c = updated;
+      const item = c.items.find(i => i.mealId === id);
+      if (item) input.nextElementSibling.textContent = money(item.price * item.portions);
+      else input.closest('.between').remove();
+      total();
+    } catch (x) { input.value = previous; toast(x.message, true); }
+    finally { busy(false); }
   });
-  on(app, 'click', '[data-place]', async (e, b) => {
-    const err = $('.form-err', form); err.textContent = ''; b.disabled = true;
-    try { const ch = formData(form); await post('/ordering/orders', ch); toast('Order sent. The cook will confirm it.'); refreshNav(); location.hash = '#/orders'; }
-    catch (x) { err.textContent = x.message; b.disabled = false; }
+  on(app, 'click', '[data-place]', async () => {
+    if (saving) return;
+    const err = $('.form-err', form); err.textContent = ''; busy(true);
+    try { await post('/ordering/orders', { ...formData(form), expectedTotal }); toast('Order sent. The cook will confirm it.'); location.hash = '#/orders'; }
+    catch (x) { err.textContent = x.message; toast(x.message, true); busy(false); }
   });
   on(app, 'submit', '#rep', async (e, f) => {
     e.preventDefault(); const err = $('.form-err', f); err.textContent = '';
     const ch = formData(form);
-    try { await post('/ordering/recurring', { items: c.items.map(i => ({ mealId: i.mealId, portions: i.portions })), weekdays: formData(f).weekdays, option: ch.option, area: ch.area });
+    if (saving) return;
+    busy(true);
+    try { await post('/ordering/recurring', { items: c.items.map(i => ({ mealId: i.mealId, portions: i.portions })), weekdays: formData(f).weekdays, option: ch.option, area: ch.area,
+      window: ch.option === 'pickup' ? ch.window : '', time: slots.find(s => s.id === ch.slotId)?.start });
       toast('Repeat saved. See it under Meal plans.'); } catch (x) { err.textContent = x.message; }
+    finally { busy(false); }
   });
 }
 
@@ -89,7 +127,7 @@ const track = st => { const at = STEPS.findIndex(x => x[0] === st); if (at < 0) 
 async function myOrders({ app }) {
   const [orders, reviews] = await Promise.all([get('/ordering/orders'), get('/meal/reviews/mine')]);
   const list = orders.filter(o => o.status !== 'draft').sort((a, b) => String(b.placedAt).localeCompare(String(a.placedAt)));
-  const reviewed = new Set(reviews.map(r => r.orderId + r.mealId));
+  const reviewed = new Set(reviews.map(r => r.mealId));
   render(app, html`
   ${head('My orders', 'Newest first. You can cancel until the cook starts cooking.', owner('Mohamed', 'FR-04.4, FR-04.5'))}
   ${list.length ? html`<div class="stack">${list.map(o => html`
@@ -99,7 +137,7 @@ async function myOrders({ app }) {
       <p class="small muted" style="margin:6px 0">${o.option === 'pickup' ? 'Pickup' : 'Delivery to ' + o.area} · ${o.slotLabel}${o.recurringId ? ' · repeat order' : ''}${o.planId ? ' · from a meal plan' : ''}</p>
       ${o.pickupAddress ? html`<p class="small">Pickup address: ${o.pickupAddress}</p>` : ''}
       <div class="list">${o.items.map(i => html`<div class="row between"><span>${i.portions} × ${i.name}</span>
-        ${o.status === 'completed' && !reviewed.has(o.id + i.mealId) ? html`<button class="btn sm" data-rate="${o.id}|${i.mealId}|${i.name}">Rate</button>` : html`<span>${money(i.price * i.portions)}</span>`}</div>`)}</div>
+        ${o.status === 'completed' && !reviewed.has(i.mealId) ? html`<button class="btn sm" data-rate="${o.id}|${i.mealId}|${i.name}">Rate</button>` : html`<span>${money(i.price * i.portions)}</span>`}</div>`)}</div>
       <div class="row between" style="margin-top:8px"><b>${money(o.total)}</b>
         <div class="row">${['pending', 'confirmed'].includes(o.status) ? html`<button class="btn sm danger" data-cancel="${o.id}">Cancel order</button>` : ''}
         ${['completed', 'ready', 'rejected', 'cancelled'].includes(o.status) ? html`<button class="btn sm ghost" data-complain="${o.id}">Report a problem</button>` : ''}</div></div>
@@ -169,17 +207,24 @@ async function plans({ app }) {
   ${complaints.length ? html`<h2 style="margin-top:28px">My reports</h2><div class="list card">${complaints.map(c => html`<div class="row between"><span>${c.text}</span>${status(c.status)}</div>`)}</div>` : ''}`);
   on(app, 'submit', '#pf', async (e, f) => {
     e.preventDefault(); const d = formData(f), err = $('.form-err', f); err.textContent = '';
+    const submit = $('button[type=submit]', f);
+    if (submit.disabled) return;
+    submit.disabled = true;
     try {
       await put('/ordering/prefs', { household: Number(d.household), budget: Number(d.budget), cuisines: d.cuisines, diets: d.diets, allergies: d.allergies });
       const r = await post('/ordering/plans', { days: Number(d.days) });
       if (!r.plans.length) render($('#sug', app), html`<div class="alert">${r.message}</div>`);
       else { render($('#sug', app), r.plans.map(p => planCard(p, areas))); toast(`${r.plans.length} plan${r.plans.length > 1 ? 's' : ''} ready`); }
     } catch (x) { err.textContent = x.message; }
+    finally { submit.disabled = false; }
   });
   on(app, 'submit', '.plan', async (e, f) => {
     e.preventDefault(); const d = formData(f);
+    const submit = $('button[type=submit]', f);
+    if (submit.disabled) return;
+    submit.disabled = true;
     try { const r = await post(`/ordering/plans/${f.dataset.id}/order`, d); toast(`${r.orderIds.length} orders sent to the cooks`); location.hash = '#/orders'; }
-    catch (x) { $('.form-err', f).textContent = x.message; }
+    catch (x) { $('.form-err', f).textContent = x.message; submit.disabled = false; }
   });
   on(app, 'change', '.plan', (e, f) => showFor(f));
   on(app, 'click', '[data-stop]', async (e, b) => { await post(`/ordering/recurring/${b.dataset.stop}/stop`); toast('Repeat stopped'); plans({ app }); });

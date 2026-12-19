@@ -25,17 +25,22 @@ function publicUser(u) {
   return rest;
 }
 
-function validate({ name, phone, email, password }) {
+function validate({ name, phone, email }) {
   if (!name || String(name).trim().length < 2) fail(400, 'Enter your name.');
   if (!/^\+?\d{10,14}$/.test(String(phone || '').replace(/\s/g, ''))) fail(400, 'Enter a valid phone number.');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email || ''))) fail(400, 'Enter a valid email.');
-  if (password !== undefined && String(password).length < 6) fail(400, 'The password needs at least 6 characters.');
+}
+function validatePassword(password) {
+  if (typeof password !== 'string' || password.length < 8 || !/\p{L}/u.test(password) || !/\d/.test(password)) {
+    fail(400, 'Use at least 8 characters, with a letter and a number.');
+  }
 }
 
 // FR-01.1 Register (customer or home cook)
 function register({ name, phone, email, password, role }) {
   if (!['customer', 'cook'].includes(role)) fail(400, 'Choose customer or home cook.');
-  validate({ name, phone, email, password });
+  validate({ name, phone, email });
+  validatePassword(password);
   const mail = String(email).toLowerCase().trim();
   if (store.findOne('users', u => u.email === mail)) fail(409, 'This email is already registered.');
   const { rec } = store.insert('users', {
@@ -108,7 +113,7 @@ function requestReset(email) {
 function resetPassword({ email, code, password }) {
   const u = store.findOne('users', x => x.email === String(email || '').toLowerCase().trim());
   if (!u || !u.resetCode || new Date(u.resetExpires) < new Date() || !checkHash(code, u.resetCode)) fail(400, 'The code is wrong or expired.');
-  if (String(password || '').length < 6) fail(400, 'The password needs at least 6 characters.');
+  validatePassword(password);
   store.update('users', u.id, { passHash: hash(password), resetCode: '', resetExpires: '', failed: 0, lockedUntil: '',
     sessionVersion: crypto.randomUUID(), revokedSessions: [] });
   return { ok: true };

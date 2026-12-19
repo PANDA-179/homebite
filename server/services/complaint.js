@@ -28,6 +28,7 @@ function list() {
 function setStatus(id, status) {
   const c = store.get('complaints', id) || fail(404, 'Complaint not found');
   if (!STATUSES.includes(status)) fail(400, 'Status is open, in progress or resolved.');
+  if (c.status === status) return c;
   store.update('complaints', id, { status });
   notify.notify(c.customerId, 'general', `Your complaint about order ${c.orderId} is now "${status}".`);
   return store.get('complaints', id);
@@ -41,7 +42,8 @@ function suspend(adminId, userId, suspended) {
 }
 // FR-12.5 Summary of accounts and open complaints
 function summary() {
-  const users = user.listUsers();
+  const users = user.listUsers().map(({ id, name, email, role, createdAt, suspended }) =>
+    ({ id, name, email, role, createdAt, suspended: suspended === true || suspended === 'TRUE' }));
   const by = r => users.filter(u => u.role === r).length;
   return {
     customers: by('customer'), cooks: by('cook'), admins: by('admin'), suspended: users.filter(u => u.suspended === true).length,

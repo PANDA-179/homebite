@@ -6,6 +6,7 @@ const { calendar } = require('../server/services/capacity');
 const schedule = { days: [0, 1, 2, 3, 4, 5, 6], from: '12:00', to: '16:00', slotHours: 2, maxPortions: 12 };
 
 test('extending the calendar only writes missing slots or changed hours', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-03T06:00Z') });
   const rows = { workingHours: [], slots: [] };
   t.mock.method(store, 'get', (table, id) => rows[table].find(x => x.id === id));
   t.mock.method(store, 'find', (table, filter) => rows[table].filter(filter));

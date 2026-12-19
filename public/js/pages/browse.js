@@ -5,8 +5,7 @@ import { html, render, on, $, formData, toast, money, stars, plate, checks, opti
 import { refreshNav } from '../app.js';
 import { flyToCart, pop } from '../motion.js';
 
-let OPTIONS;
-export const loadOptions = async () => (OPTIONS ||= await getPublic('/meal/options'));
+export const loadOptions = () => get('/meal/options');
 
 // Meal card: big food, rating on the picture, one-tap "+" for customers (adds 1 portion).
 export const mealCard = (m, quick = false) => html`
@@ -28,7 +27,8 @@ async function addToCart(m, portions, btn) {
     if (err.status !== 409 || !confirm(err.message + '\n\nReplace your cart with this meal?')) { toast(err.message, true); return false; }
     await post('/ordering/cart', { mealId: m.id, portions, replace: true });
   }
-  await flyToCart(btn); await refreshNav();
+  refreshNav();
+  await flyToCart(btn);
   toast(`${portions} × ${m.name} added to cart`); return true;
 }
 
@@ -47,7 +47,6 @@ async function home({ app, user, query }) {
   const { options: opt, meals } = f.hideAllergens
     ? await get('/meal/meals' + qs({ ...filters, hideAllergens: 1, includeOptions: 1 }))
     : await getPublic('/meal/browse' + qs(filters));
-  OPTIONS = opt;
   const quick = !!user && user.role === 'customer';
   const filtered = ['q', 'cuisine', 'min', 'max', 'area', 'diets', 'hideAllergens'].some(k => f[k]);
   const more = ['min', 'max', 'diets', 'hideAllergens'].filter(k => f[k]).length;
@@ -104,8 +103,9 @@ function bindQuick(app, meals) {
     e.preventDefault(); e.stopPropagation();
     const m = meals.find(x => x.id === b.dataset.quick); if (!m || b.disabled) return;
     b.disabled = true;
-    if (await addToCart(m, 1, b)) { b.classList.add('done'); pop(b); setTimeout(() => b.classList.remove('done'), 1200); }
-    b.disabled = false;
+    try {
+      if (await addToCart(m, 1, b)) { b.classList.add('done'); pop(b); setTimeout(() => b.classList.remove('done'), 1200); }
+    } finally { b.disabled = false; }
   });
 }
 
@@ -159,7 +159,12 @@ async function meal({ app, params, user }) {
   on(app, 'click', '[data-step]', (e, b) => { pp.value = Math.min(50, Math.max(1, (Number(pp.value) || 1) + Number(b.dataset.step))); sum(); });
   on(app, 'input', '#pp', sum);
   on(app, 'submit', '#add', async (e, f) => {
-    e.preventDefault(); await addToCart(m, Number(formData(f).portions), e.submitter || $('[type=submit]', f));
+    e.preventDefault();
+    const button = e.submitter || $('[type=submit]', f);
+    if (button.disabled) return;
+    button.disabled = true;
+    try { await addToCart(m, Number(formData(f).portions), button); }
+    finally { button.disabled = false; }
   });
   bindFav(app, () => ({ kind: 'meal', refId: m.id }));
   bindReport(app);
