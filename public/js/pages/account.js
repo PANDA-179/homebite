@@ -15,7 +15,8 @@ async function submitForm(form, fn) {
 function signedIn(res, query) {
   session.set(res); toast('Welcome, ' + res.user.name);
   const next = query && query.get('next');
-  location.hash = next && next.startsWith('#/') ? next : homeFor(res.user.role);
+  location.hash = next?.startsWith('#/') && !/^#\/(login|logout|register|reset)($|\?)/.test(next)
+    ? next : homeFor(res.user.role);
 }
 
 // FR-01.2 Log In (FR-01.3: the server locks the account after 5 failed tries)
@@ -100,8 +101,7 @@ async function reset({ app }) {
 
 // FR-01.4 Edit Profile · FR-01.5 Add Address · FR-01.6 Edit Address · FR-15.1 Notification settings
 async function profile({ app, user }) {
-  const [me, addresses, prefs] = await Promise.all([get('/account/me'), get('/account/addresses'), get('/account/notifications/prefs')]);
-  const u = me.user;
+  const { user: u, addresses, prefs } = await get('/account/profile');
   render(app, html`
   ${head('Your account', u.email, owner('Marawan', 'FR-01.4 to FR-01.6'))}
   <div class="grid g2">
@@ -151,8 +151,9 @@ async function profile({ app, user }) {
 }
 
 async function logout() {
-  try { await post('/account/logout'); } catch { /* already gone */ }
+  const signingOut = post('/account/logout');
   session.clear(); toast('Logged out'); location.hash = '#/login';
+  try { await signingOut; } catch { toast('Signed out here. The server could not confirm logout.', true); }
 }
 
 export const routes = {

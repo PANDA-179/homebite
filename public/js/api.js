@@ -9,18 +9,25 @@ export const session = {
 
 export class ApiError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
 
-export async function api(method, path, body) {
-  const s = session.get();
+export async function api(method, path, body, authenticated = true) {
+  const s = authenticated && session.get();
   const res = await fetch('/api' + path, {
+    keepalive: path === '/account/logout',
     method, headers: { 'content-type': 'application/json', ...(s ? { authorization: 'Bearer ' + s.token } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => { throw new ApiError('Cannot reach the server. Check your connection.', 0); });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && s) { session.clear(); location.hash = '#/login'; }
+  // A slow request from a previous account must never sign a newer session out.
+  if (res.status === 401 && s && session.get()?.token === s.token) {
+    session.clear();
+    const next = location.hash;
+    location.hash = next && next !== '#/logout' ? '#/login?next=' + encodeURIComponent(next) : '#/login';
+  }
   if (!res.ok) throw new ApiError(data.error || 'Something went wrong.', res.status);
   return data;
 }
 export const get = p => api('GET', p);
+export const getPublic = p => api('GET', p, undefined, false);
 export const post = (p, b = {}) => api('POST', p, b);
 export const put = (p, b = {}) => api('PUT', p, b);
 export const del = p => api('DELETE', p);

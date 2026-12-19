@@ -35,10 +35,11 @@ if (!SHEETS_URL) fs.mkdirSync(path.dirname(FILE), { recursive: true });   // a f
 const REFRESH_MS = Number(process.env.SHEETS_REFRESH_MS || 8000);
 
 let db = {};
-let version = 0;           // goes up on every local write, so an older sheet copy never replaces newer data
+const versions = new Map(); // never replace a tab modified while its read was in flight
+const loadedAt = new Map();
+function changed(table) { versions.set(table, (versions.get(table) || 0) + 1); }
 let pending = 0;           // writes not yet saved in the sheet
 let queue = Promise.resolve();
-let loadedAt = 0;          // when the copy was last read from the sheet
 const mode = SHEETS_URL ? 'google-sheets' : 'local-json';
 
 function emptyDb() { const d = {}; TABLES.forEach(t => (d[t] = [])); return d; }
@@ -90,32 +91,36 @@ function saveLocal() {
 }
 
 async function load() {
-  if (mode === 'google-sheets') {
-    const v = version;
-    const { data } = await sheets({ action: 'getAll', tables: TABLES });
-    if (v !== version) return;   // something was written meanwhile: keep the newer copy
-    const d = emptyDb();
-    for (const t of TABLES) d[t] = (data[t] || []).filter(r => r.id).map(decode);
-    db = d;
-    loadedAt = Date.now();
-  } else {
-    db = fs.existsSync(FILE) ? { ...emptyDb(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')) } : emptyDb();
-  }
+  if (mode === 'google-sheets') return refresh(TABLES, true);
+  db = fs.existsSync(FILE) ? { ...emptyDb(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')) } : emptyDb();
 }
 
 function startRefresh() {
   if (mode !== 'google-sheets') return;
   setInterval(() => {
-    if (pending > 0) return;
-    queue = queue.then(() => (pending === 0 ? load() : null)).catch(err => console.error('[store] refresh failed:', err.message));
+    if (!pending) refresh().catch(err => console.error('[store] refresh failed:', err.message));
   }, REFRESH_MS);
 }
 
-// Serverless has no timers between requests: a request re-reads the sheet when the copy is old.
-function refresh() {
-  if (mode !== 'google-sheets' || pending > 0 || Date.now() - loadedAt < REFRESH_MS) return Promise.resolve();
-  loadedAt = Date.now();
-  return (queue = queue.then(() => (pending === 0 ? load() : null)).catch(err => console.error('[store] refresh failed:', err.message)));
+// Apps Script supports selecting tabs. Check freshness again inside the queue so
+// simultaneous requests share a read and a partial load never marks other tabs fresh.
+function refresh(tables = TABLES, force = false) {
+  const stale = t => force || !loadedAt.has(t) || Date.now() - loadedAt.get(t) >= REFRESH_MS;
+  if (mode !== 'google-sheets' || !tables.some(stale)) return Promise.resolve();
+  const read = queue.then(async () => {
+    const missing = tables.filter(stale);
+    if (!missing.length) return;
+    const before = new Map(versions);
+    const { data } = await sheets({ action: 'getAll', tables: missing });
+    for (const t of missing) {
+      if (!Array.isArray(data?.[t])) throw new Error('Missing sheet: ' + t);
+      if (before.get(t) !== versions.get(t)) continue;
+      db[t] = data[t].filter(r => r.id).map(decode);
+      loadedAt.set(t, Date.now());
+    }
+  });
+  queue = read.catch(() => {}); // the caller handles the failure, later reads can retry
+  return read;
 }
 // Resolves when every write has reached the sheet (a serverless function may stop right after it answers).
 function idle() { return pending > 0 ? queue : Promise.resolve(); }
@@ -137,25 +142,26 @@ async function batch(fn) {
 }
 function insert(table, row, prefix) {
   const rec = { id: row.id || newId(prefix || table.slice(0, 3)), ...row, createdAt: row.createdAt || now() };
-  db[table].push(rec); version++;
+  db[table].push(rec); changed(table);
   const done = save(() => sheets({ action: 'insert', table, row: encode(rec) }));
   return { rec, done };
 }
 function update(table, id, patch) {
   const rec = get(table, id);
   if (!rec) return { rec: null, done: Promise.resolve() };
-  Object.assign(rec, patch, { updatedAt: now() }); version++;
+  Object.assign(rec, patch, { updatedAt: now() }); changed(table);
   const done = save(() => sheets({ action: 'update', table, id, row: encode(rec) }));
   return { rec, done };
 }
 function remove(table, id) {
-  db[table] = all(table).filter(r => r.id !== id); version++;
+  db[table] = all(table).filter(r => r.id !== id); changed(table);
   const done = save(() => sheets({ action: 'delete', table, id }));
   return { done };
 }
 // Replaces every table at once (used by the seed).
 async function replaceAll(data) {
-  db = { ...emptyDb(), ...data }; version++;
+  db = { ...emptyDb(), ...data };
+  TABLES.forEach(changed);
   if (mode === 'google-sheets') {
     const enc = {};
     for (const t of TABLES) enc[t] = (db[t] || []).map(encode);

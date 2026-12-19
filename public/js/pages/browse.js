@@ -1,12 +1,12 @@
 // Browse pages: search and filter meals, meal details, cook page, favorites, reviews.
 // FR-02 Browse Meals, FR-13 Favorites, FR-14 Ratings and Reviews · owner: Marawan Hazem El Serafy (Product Owner)
-import { get, post, del, qs } from '../api.js';
+import { get, getPublic, post, del, qs } from '../api.js';
 import { html, render, on, $, formData, toast, money, stars, plate, checks, options, empty, head, owner, day, date, raw } from '../ui.js';
 import { refreshNav } from '../app.js';
 import { flyToCart, pop } from '../motion.js';
 
 let OPTIONS;
-export const loadOptions = async () => (OPTIONS ||= await get('/meal/options'));
+export const loadOptions = async () => (OPTIONS ||= await getPublic('/meal/options'));
 
 // Meal card: big food, rating on the picture, one-tap "+" for customers (adds 1 portion).
 export const mealCard = (m, quick = false) => html`
@@ -39,10 +39,15 @@ const art = (name, cuisine) => plate(PIC[name] ? { name: '', photo: `/img/meals/
 
 // FR-02.1 Search · FR-02.2 Filter by cuisine · FR-02.3 by price · FR-02.4 by area and diet · FR-02.6 hide my allergens
 async function home({ app, user, query }) {
-  const opt = await loadOptions();
   const f = Object.fromEntries(query);
+  f.hideAllergens = f.hideAllergens === '1';
   const diets = f.diets ? f.diets.split(',') : [];
-  const meals = await get('/meal/meals' + qs({ q: f.q, cuisine: f.cuisine, min: f.min, max: f.max, area: f.area, diets, hideAllergens: f.hideAllergens }));
+  const filters = { q: f.q, cuisine: f.cuisine, min: f.min, max: f.max, area: f.area, diets };
+  // Fetch cards and filter choices together. Only allergy filtering needs a session.
+  const { options: opt, meals } = f.hideAllergens
+    ? await get('/meal/meals' + qs({ ...filters, hideAllergens: 1, includeOptions: 1 }))
+    : await getPublic('/meal/browse' + qs(filters));
+  OPTIONS = opt;
   const quick = !!user && user.role === 'customer';
   const filtered = ['q', 'cuisine', 'min', 'max', 'area', 'diets', 'hideAllergens'].some(k => f[k]);
   const more = ['min', 'max', 'diets', 'hideAllergens'].filter(k => f[k]).length;

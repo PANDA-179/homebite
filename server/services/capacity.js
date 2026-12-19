@@ -5,8 +5,8 @@ const store = require('../db/store');
 const { fail } = require('../http');
 
 // ---- dates in Egypt time ----
-const TZ = 'Africa/Cairo';
-function today() { return new Date().toLocaleDateString('en-CA', { timeZone: TZ }); }
+const cairoDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
+function today() { return cairoDate.format(new Date()); }
 function addDays(date, n) { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function weekday(date) { return new Date(date + 'T12:00:00Z').getUTCDay(); } // 0 = Sunday
 
@@ -60,7 +60,10 @@ class CapacitySettingsManager {
     return dp ? store.update('dailyPortions', id, { portions: n }).rec
       : store.insert('dailyPortions', { id, cookId, mealId, date, portions: n, reserved: 0 }).rec;
   }
-  listDailyPortions(cookId) { return store.find('dailyPortions', d => d.cookId === cookId && d.date >= today()).sort((a, b) => a.date.localeCompare(b.date)); }
+  listDailyPortions(cookId) {
+    const start = today();
+    return store.find('dailyPortions', d => d.cookId === cookId && d.date >= start).sort((a, b) => a.date.localeCompare(b.date));
+  }
   // FR-06.2 Set Slot Limit
   setSlotLimit(cookId, slotId, maxPortions) {
     const slot = ownSlot(cookId, slotId);
@@ -105,22 +108,41 @@ class ReservationManager {
 }
 
 // ---- Calendar manager ----
+function workingDays(days) {
+  if (!Array.isArray(days)) return [];
+  const valid = days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6);
+  return [...new Set(valid)].sort();
+}
+
 class CalendarManager {
   // FR-16.1 Set Working Hours (and open the slots of the next 14 days)
   setWorkingHours(cookId, { days, from, to, slotHours = 2, maxPortions = 10 }) {
-    const ds = (days || []).map(Number).filter(d => d >= 0 && d <= 6);
+    const ds = workingDays(days);
     if (!ds.length) fail(400, 'Choose at least one working day.');
-    if (!/^\d\d:\d\d$/.test(from) || !/^\d\d:\d\d$/.test(to) || from >= to) fail(400, 'The start time must be before the end time.');
+    const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    if (typeof from !== 'string' || typeof to !== 'string' || !time.test(from) || !time.test(to) || from >= to) fail(400, 'The start time must be before the end time.');
     const hours = { id: cookId, cookId, days: ds, from, to, slotHours: Number(slotHours), maxPortions: Number(maxPortions) };
-    if (store.get('workingHours', cookId)) store.update('workingHours', cookId, hours); else store.insert('workingHours', hours);
+    if (!Number.isInteger(hours.slotHours) || hours.slotHours < 1 || hours.slotHours > 6) fail(400, 'Slot hours must be a whole number from 1 to 6.');
+    if (!Number.isSafeInteger(hours.maxPortions) || hours.maxPortions < 1) fail(400, 'Portions per slot must be a positive whole number.');
+
+    // Cold starts also extend the calendar. An unchanged schedule needs no write to Sheets.
+    const saved = store.get('workingHours', cookId);
+    if (!saved) store.insert('workingHours', hours);
+    else if (saved.from !== from || saved.to !== to || Number(saved.slotHours) !== hours.slotHours ||
+      Number(saved.maxPortions) !== hours.maxPortions || workingDays(saved.days).join() !== ds.join()) {
+      store.update('workingHours', cookId, hours);
+    }
+
+    const firstDay = today(), step = hours.slotHours * 60, stop = toMin(to);
+    const existing = new Set(store.find('slots', s => s.cookId === cookId && s.date >= firstDay).map(s => s.id));
     let created = 0;
     for (let i = 0; i < 14; i++) {
-      const date = addDays(today(), i);
+      const date = addDays(firstDay, i);
       if (!ds.includes(weekday(date))) continue;
-      for (let h = toMin(from); h + hours.slotHours * 60 <= toMin(to); h += hours.slotHours * 60) {
-        const start = toHM(h), end = toHM(h + hours.slotHours * 60);
+      for (let h = toMin(from); h + step <= stop; h += step) {
+        const start = toHM(h), end = toHM(h + step);
         const id = `slt_${cookId}_${date}_${start.replace(':', '')}`;
-        if (store.get('slots', id)) continue;
+        if (existing.has(id)) continue;
         store.insert('slots', { id, cookId, date, start, end, maxPortions: hours.maxPortions, reserved: 0, state: 'open', discount: 0, bookings: [] });
         created++;
       }
@@ -142,7 +164,8 @@ class CalendarManager {
   isOpen(slotId) { const s = store.get('slots', slotId); return !!s && s.state !== 'closed'; }
   // open slots a customer can choose at checkout
   getOpenSlots(cookId, date) {
-    return store.find('slots', s => s.cookId === cookId && s.state !== 'closed' && remaining(s) > 0 && s.date >= today() && (!date || s.date === date))
+    const firstDay = today();
+    return store.find('slots', s => s.cookId === cookId && s.state !== 'closed' && remaining(s) > 0 && s.date >= firstDay && (!date || s.date === date))
       .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
       .map(s => ({ id: s.id, date: s.date, start: s.start, end: s.end, left: remaining(s), discount: s.state === 'last' ? Number(s.discount) : 0 }));
   }

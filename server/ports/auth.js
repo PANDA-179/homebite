@@ -9,14 +9,14 @@ function who(req) {
   return token ? user.authenticate(token) : null;
 }
 // auth() = any signed-in user; auth('cook') or auth('admin', 'cook') = only these roles
-const auth = (...roles) => (req, res, next) => {
+const auth = (...roles) => async (req, res, next) => {
   try {
-    const u = who(req);
+    const u = await who(req);
     if (!u) fail(401, 'Please log in.');
     if (roles.length && !roles.includes(u.role)) fail(403, 'This page is not for your account type.');
     req.user = u; next();
   } catch (e) { next(e); }
 };
-const optional = (req, res, next) => { try { req.user = who(req); } catch (e) { req.user = null; } next(); };
+const optional = async (req, res, next) => { try { req.user = await who(req); } catch (e) { req.user = null; } next(); };
 
 module.exports = { auth, optional };

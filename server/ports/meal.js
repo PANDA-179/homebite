@@ -1,6 +1,6 @@
 // Port IMeal (PM2 Level 0): Catalog, Ingredient, Feedback and Finance services
 const router = require('express').Router();
-const { wrap } = require('../http');
+const { fail, wrap } = require('../http');
 const { auth, optional } = require('./auth');
 const catalog = require('../services/catalog');
 const ingredient = require('../services/ingredient');
@@ -10,12 +10,32 @@ const finance = require('../services/finance');
 const list = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => String(s).trim()).filter(Boolean);
 
 // ---- Catalog Service: browse (FR-02, Marawan) ----
-router.get('/options', wrap(() => ({ cuisines: catalog.CUISINES, diets: catalog.DIETS, areas: catalog.browse.getAreas(),
-  units: ingredient.UNITS, allergens: ingredient.ALLERGENS, costUnits: finance.COST_UNITS })));
-router.get('/meals', optional, wrap(req => catalog.browse.filterMeals(req.user ? req.user.id : null, {   // FR-02.1 to FR-02.4, FR-02.6
-  q: req.query.q, cuisine: req.query.cuisine, min: req.query.min, max: req.query.max, area: req.query.area,
-  diets: list(req.query.diets), hideAllergens: req.query.hideAllergens === '1' })
-  .map(m => ({ ...m, rating: feedback.getMealRatings(m.id).average }))));
+const browseOptions = () => ({ cuisines: catalog.CUISINES, diets: catalog.DIETS, areas: catalog.browse.getAreas(),
+  units: ingredient.UNITS, allergens: ingredient.ALLERGENS, costUnits: finance.COST_UNITS });
+const searchMeals = (query, customerId = null) => catalog.browse.filterMeals(customerId, {
+  q: query.q, cuisine: query.cuisine, min: query.min, max: query.max, area: query.area,
+  diets: list(query.diets), hideAllergens: !!customerId })
+  .map(m => ({ ...m, rating: feedback.getMealRatings(m.id).average }));
+
+router.get('/options', wrap(browseOptions));
+// Public catalog only. Never consult a session or share personalized allergen results.
+router.get('/browse', wrap((req, res) => {
+  if (req.query.hideAllergens === '1') fail(400, 'Use the signed-in meal search to hide allergens.');
+  const result = { options: browseOptions(), meals: searchMeals(req.query) };
+  res.set('Cache-Control', req.headers.authorization ? 'private, no-store' :
+    'public, max-age=8, s-maxage=8, stale-while-revalidate=8');
+  return result;
+}));
+
+// FR-02.6: an expired session must never silently disable the requested allergy filter.
+const customer = auth('customer');
+router.get('/meals', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  return req.query.hideAllergens === '1' ? customer(req, res, next) : next();
+}, wrap(req => {
+  const meals = searchMeals(req.query, req.user?.id);
+  return req.query.includeOptions === '1' ? { options: browseOptions(), meals } : meals;
+}));
 router.get('/meals/:id', optional, wrap(req => ({ ...catalog.details.getMealDetails(req.params.id, req.user),  // FR-02.5
   ratings: feedback.getMealRatings(req.params.id) })));                                                     // FR-14.3
 router.get('/cooks/:id', wrap(req => ({ ...catalog.menu.getCookProfile(req.params.id), menu: catalog.menu.getCookMenu(req.params.id),

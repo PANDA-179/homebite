@@ -22,6 +22,7 @@ const extend = () => {
 };
 
 const app = express();
+app.use('/api', (req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 app.use(express.json({ limit: '200kb' }));
 app.get('/api/health', (req, res) => res.json({ ok: true, db: store.mode }));
 app.use('/api/account', require('./ports/account'));   // IAccount
@@ -46,7 +47,8 @@ app.use((err, req, res, next) => {
 let ready = null;
 function init() {
   return ready || (ready = (async () => {
-    await store.load();
+    if (store.mode === 'google-sheets') await store.refresh();
+    else await store.load();
     if (!store.all('users').length) {
       console.log('[seed] the database is empty, adding the demo data');
       await require('./db/seed').seed();
@@ -55,9 +57,28 @@ function init() {
   })().catch(err => { ready = null; throw err; }));
 }
 
-// Vercel: no timers run between requests, so each request does the jobs that are due.
+// Common landing-page requests don't need the entire workbook or a calendar rebuild.
+// Keep the list explicit. Unknown routes use the full database and run any jobs due.
+const catalogTables = ['users', 'applications', 'cooks', 'meals', 'recipes', 'reviews'];
+const requestTables = new Map([
+  ['POST /api/account/login', ['users']],
+  ['POST /api/account/logout', ['users']],
+  ['GET /api/account/profile', ['users', 'addresses']],
+  ['GET /api/account/me', ['users', 'applications']],
+  ['GET /api/ordering/cart', ['users', 'orders', 'cooks', 'meals']],
+  ['GET /api/account/navigation', ['users', 'notifications', 'orders', 'meals']],
+  ['GET /api/meal/browse', catalogTables],
+  ['GET /api/meal/meals', catalogTables],
+  ['GET /api/meal/options', ['users', 'cooks']],
+]);
+
 async function handler(req, res) {
   try {
+    const tables = requestTables.get(req.method + ' ' + req.url.split('?')[0]);
+    if (tables && store.mode === 'google-sheets') {
+      await store.refresh(tables);
+      if (store.all('users').length) return app(req, res);
+    }
     await init();
     await store.refresh();
     if (Date.now() - lastTick > TICK_MS) tick();
@@ -65,6 +86,7 @@ async function handler(req, res) {
   } catch (err) {
     console.error('Could not start:', err.message);
     res.statusCode = 503;
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'application/json');
     return res.end(JSON.stringify({ error: 'The database is not reachable. Try again.' }));
   }

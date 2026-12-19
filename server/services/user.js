@@ -5,11 +5,11 @@ const crypto = require('crypto');
 const store = require('../db/store');
 const maps = require('../external/maps');
 const notify = require('./notification');
+const sessions = require('./session');
 const { fail } = require('../http');
 
 const MAX_FAILS = 5;
 const LOCK_MINUTES = 15;
-const sessions = new Map(); // token -> userId
 
 function hash(password, salt = crypto.randomBytes(8).toString('hex')) {
   return salt + ':' + crypto.scryptSync(String(password), salt, 32).toString('hex');
@@ -21,7 +21,7 @@ function checkHash(password, stored) {
 }
 function publicUser(u) {
   if (!u) return null;
-  const { passHash, resetCode, resetExpires, failed, ...rest } = u;
+  const { passHash, resetCode, resetExpires, failed, sessionVersion, revokedSessions, ...rest } = u;
   return rest;
 }
 
@@ -43,7 +43,7 @@ function register({ name, phone, email, password, role }) {
     passHash: hash(password), failed: 0, lockedUntil: '', suspended: false, allergies: []
   }, 'usr');
   notify.notify(rec.id, 'general', `Welcome to HomeBite, ${rec.name}!`);
-  return login({ email: mail, password });
+  return { token: sessions.issue(rec), user: publicUser(rec) };
 }
 
 // FR-01.2 Log In  +  FR-01.3 Lock Account (5 failed attempts -> 15 minutes)
@@ -65,19 +65,8 @@ function login({ email, password }) {
     store.update('users', u.id, { failed });
     fail(401, `Wrong email or password (${MAX_FAILS - failed} tries left).`);
   }
-  store.update('users', u.id, { failed: 0, lockedUntil: '' });
-  const token = crypto.randomBytes(24).toString('hex');
-  sessions.set(token, u.id);
-  return { token, user: publicUser(u) };
-}
-
-function logout(token) { sessions.delete(token); return { ok: true }; }
-
-function authenticate(token) {
-  const id = sessions.get(token);
-  const u = id && store.get('users', id);
-  if (!u || u.suspended === true) return null;
-  return u;
+  if (Number(u.failed) || u.lockedUntil) store.update('users', u.id, { failed: 0, lockedUntil: '' });
+  return { token: sessions.issue(u), user: publicUser(u) };
 }
 
 // FR-01.4 Edit Profile (also the allergies used by FR-02.6)
@@ -120,7 +109,8 @@ function resetPassword({ email, code, password }) {
   const u = store.findOne('users', x => x.email === String(email || '').toLowerCase().trim());
   if (!u || !u.resetCode || new Date(u.resetExpires) < new Date() || !checkHash(code, u.resetCode)) fail(400, 'The code is wrong or expired.');
   if (String(password || '').length < 6) fail(400, 'The password needs at least 6 characters.');
-  store.update('users', u.id, { passHash: hash(password), resetCode: '', resetExpires: '', failed: 0, lockedUntil: '' });
+  store.update('users', u.id, { passHash: hash(password), resetCode: '', resetExpires: '', failed: 0, lockedUntil: '',
+    sessionVersion: crypto.randomUUID(), revokedSessions: [] });
   return { ok: true };
 }
 
@@ -130,11 +120,10 @@ function getAllergies(id) { const u = store.get('users', id); return (u && u.all
 function setSuspended(id, suspended) {
   const u = store.get('users', id) || fail(404, 'User not found');
   if (u.role === 'admin') fail(400, 'An admin account cannot be suspended.');
-  store.update('users', id, { suspended: !!suspended });
-  if (suspended) for (const [t, uid] of sessions) if (uid === id) sessions.delete(t);
+  store.update('users', id, { suspended: !!suspended, ...(suspended && { sessionVersion: crypto.randomUUID(), revokedSessions: [] }) });
   return publicUser(store.get('users', id));
 }
 function listUsers() { return store.all('users').map(publicUser); }
 
-module.exports = { hash, register, login, logout, authenticate, editProfile, addAddress, editAddress, listAddresses,
+module.exports = { hash, register, login, logout: sessions.logout, authenticate: sessions.authenticate, editProfile, addAddress, editAddress, listAddresses,
   requestReset, resetPassword, getUser, getAllergies, setSuspended, listUsers, publicUser };

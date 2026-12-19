@@ -60,6 +60,12 @@ function view(o, forCustomer) {
 
 // ---- Checkout manager ----
 class CheckoutManager {
+  getCartSummary(customerId) {
+    const draft = store.findOne('orders', o => o.customerId === customerId && o.status === 'draft');
+    const items = draft ? priced(draft.items) : [];
+    return { cart: items.reduce((n, i) => n + Number(i.portions), 0),
+      cartTotal: money(items.reduce((sum, i) => sum + i.portions * i.price, 0)) };
+  }
   getCart(customerId) {
     const c = store.findOne('orders', o => o.customerId === customerId && o.status === 'draft');
     return c ? { ...view(c, true), ...totals(c.cookId, c.items, {}) } : null;
@@ -75,7 +81,11 @@ class CheckoutManager {
       if (!replace) fail(409, 'Your cart has meals from another cook. Empty it first or replace it.');
       store.remove('orders', cart.id); cart = null;
     }
-    if (!cart) cart = store.insert('orders', { customerId, cookId: meal.cook.id, items: [], status: 'draft' }, 'ord').rec;
+    if (!cart) {
+      const items = [{ mealId, name: meal.name, price: meal.price, portions: n }];
+      store.insert('orders', { customerId, cookId: meal.cook.id, items, status: 'draft' }, 'ord');
+      return this.getCart(customerId);
+    }
     const items = cart.items.filter(i => i.mealId !== mealId);
     const old = cart.items.find(i => i.mealId === mealId);
     items.push({ mealId, name: meal.name, price: meal.price, portions: (old ? old.portions : 0) + n });
