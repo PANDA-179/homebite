@@ -63,7 +63,7 @@ router.get('/my/meals/:id/recipe', auth('cook'), wrap(req => {
     changes: ingredient.getDisclosuresOfCook(req.user.id).filter(d => d.mealId === req.params.id) };
 }));
 router.put('/my/meals/:id/recipe', auth('cook'), wrap(req => ingredient.setRecipe(req.user.id, req.params.id, req.body)));   // FR-10.1 to FR-10.5, FR-19.1
-router.get('/admin/disclosures', auth('admin'), wrap(() => ingredient.getPendingChanges()));                                // FR-19.2
+page('/admin/disclosures', 'admin', ['disclosures', 'meals'], () => ingredient.getPendingChanges());                                // FR-19.2
 router.post('/admin/disclosures/:id/approve', auth('admin'), wrap(req => ingredient.approveChange(req.params.id, req.user.id))); // FR-19.3, FR-19.6
 router.post('/admin/disclosures/:id/return', auth('admin'), wrap(req => ingredient.returnChange(req.params.id, req.body.comment, req.user.id))); // FR-19.4
 page('/admin/decisions', 'admin', ['decisions'], () => ingredient.getDecisions());                                      // FR-19.5

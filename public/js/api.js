@@ -43,30 +43,37 @@ export async function api(method, path, body, authenticated = true) {
   }
   return data;
 }
-// Share a single in-flight request and an eight-second, in-memory snapshot.
-// Never put private pages in persistent storage or share them between logins.
-async function readPages(s) {
-  if (!pages || pages.token !== s.token || Date.now() >= pages.expires) {
-    const entry = { token: s.token, expires: Infinity };
-    pages = entry;
-    entry.promise = api('GET', '/pages/' + s.user.role).then(data => {
-      entry.expires = Date.now() + 8000;
-      return data;
-    }).catch(err => {
-      if (pages === entry) pages = null;
-      throw err;
+// A fresh role snapshot answers page reads at once. Without one, the reads a page
+// starts together share one request for just their tables, and the full snapshot
+// then loads behind the page. Private pages stay in memory, never shared between logins.
+const FRESH_MS = 8000; // matches the server's Sheets refresh interval
+function prefetch(s) {
+  if (pages?.token === s.token && (!pages.data || Date.now() < pages.expires)) return;
+  const entry = pages = { token: s.token };
+  api('GET', '/pages/' + s.user.role).then(data => {
+    if (pages === entry) Object.assign(entry, { data, expires: Date.now() + FRESH_MS });
+  }, () => { if (pages === entry) pages = null; });
+}
+let batch = null;
+function readBatched(s, path) {
+  if (batch?.token !== s.token) {
+    const b = batch = { token: s.token, paths: new Set() };
+    b.promise = new Promise(resolve => setTimeout(resolve)).then(() => {
+      if (batch === b) batch = null;
+      return api('GET', '/pages/' + s.user.role + qs({ paths: [...b.paths] }));
     });
+    // A tick later, so requests the page makes with these results reach the server first.
+    b.promise.then(() => setTimeout(prefetch, 0, s), () => {});
   }
-  const data = await pages.promise;
-  if (session.get()?.token !== s.token) throw new ApiError('The session has changed.', 401);
-  return data;
+  batch.paths.add(path);
+  return batch.promise;
 }
 
 // Per-record details and filtered queries always go to their own endpoints.
 const grouped = new Set([
   '/account/navigation', '/account/profile', '/account/me', '/account/notifications', '/account/complaints/mine',
   '/account/admin/summary', '/account/admin/applications', '/account/admin/complaints',
-  '/meal/options', '/meal/favorites', '/meal/reviews/mine', '/meal/admin/reviews', '/meal/admin/decisions',
+  '/meal/options', '/meal/favorites', '/meal/reviews/mine', '/meal/admin/reviews', '/meal/admin/decisions', '/meal/admin/disclosures',
   '/meal/my/profile', '/meal/my/meals', '/meal/my/costs', '/meal/my/report',
   '/ordering/cart', '/ordering/orders', '/ordering/prefs', '/ordering/plans', '/ordering/recurring',
   '/ordering/cook/orders', '/ordering/cook/history', '/ordering/cook/capacity', '/ordering/cook/delivery',
@@ -74,7 +81,9 @@ const grouped = new Set([
 export async function get(path) {
   const s = session.get();
   if (s?.token && grouped.has(path)) {
-    const data = await readPages(s);
+    const fresh = pages?.token === s.token && pages.data && Date.now() < pages.expires;
+    const data = fresh ? pages.data : await readBatched(s, path);
+    if (session.get()?.token !== s.token) throw new ApiError('The session has changed.', 401);
     if (Object.hasOwn(data, path)) return data[path];
   }
   return api('GET', path);

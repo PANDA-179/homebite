@@ -57,13 +57,13 @@ const catalogTables = ['users', 'applications', 'cooks', 'meals', 'recipes', 're
 const requestTables = new Map([
   ['POST /api/account/login', ['users']],
   ['POST /api/account/logout', ['users']],
-  ['GET /api/account/verification', ['users', 'applications']],
-  ['GET /api/meal/admin/disclosures', ['users', 'disclosures', 'meals']],
+  ['GET /api/account/verification', ['users', 'applications']], // always live: shows the admin's decision
   ['GET /api/meal/browse', catalogTables],
   ['GET /api/meal/meals', catalogTables],
   ['GET /api/meal/options', ['users', 'cooks']],
 ]);
-require('./ports/pages').mount(app, requestTables);
+const pages = require('./ports/pages');
+pages.mount(app, requestTables);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 const pub = path.join(__dirname, '..', 'public');
 app.use(express.static(pub));
@@ -71,7 +71,9 @@ app.get('*', (req, res) => res.sendFile(path.join(pub, 'index.html')));
 app.use(handleError);
 
 function tablesFor(req) {
-  const path = req.url.split('?')[0];
+  const [path, search] = req.url.split('?');
+  const role = req.method === 'GET' && /^\/api\/pages\/(\w+)$/.exec(path)?.[1];
+  if (role) return pages.tablesFor(role, new URLSearchParams(search).get('paths'));
   const known = requestTables.get(req.method + ' ' + path);
   if (known || req.method !== 'GET') return known;
   if (/^\/api\/meal\/cooks\/[^/]+$/.test(path)) return catalogTables;
