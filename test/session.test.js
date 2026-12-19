@@ -213,6 +213,9 @@ test('public catalog and private allergen filters stay separate and the cart sum
   data.cooks = [{ id: 'cook', serviceAreas: '["Alamein"]' }];
   data.meals = ['a', 'b'].map(id => ({ id, name: id, cookId: 'cook', published: true, price: 12 }));
   data.recipes = [{ id: 'a', mealId: 'a', allergens: '["peanuts"]' }];
+  // Carts only accept meals from a kitchen that can take orders.
+  data.slots = [{ id: 's1', cookId: 'cook', date: '2099-01-01', start: '12:00', end: '14:00', maxPortions: 10, reserved: 0, state: 'open', bookings: '[]' }];
+  data.deliverySettings = [{ id: 'cook', cookId: 'cook', pickupWindows: '["Daily 16:00-20:00"]', deliveryAreas: '[]', pickupAddress: 'Test street 1' }];
   data.notifications = [{ id: 'n1', userId: 'usr_1', read: false }, { id: 'n2', userId: 'cook', read: false }];
   const [browse, alsoBrowse] = await Promise.all([a('/meal/browse'), a('/meal/browse')]);
   assert.equal(calls.length, 1);

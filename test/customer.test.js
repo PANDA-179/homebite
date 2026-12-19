@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const store = require('../server/db/store');
-const { checkout } = require('../server/services/order');
+const { checkout, requests } = require('../server/services/order');
 const planning = require('../server/services/planning');
 const { today, addDays, weekday } = require('../server/services/capacity');
 
@@ -46,6 +46,34 @@ test('checkout rejects unavailable meals and missing fulfillment without consumi
   db.meals[0].published = false;
   assert.throws(() => checkout.placeOrder('customer', { option: 'pickup', window: 'early', slotId: 's1' }), { status: 409 });
   assert.equal(db.orders[0].status, 'draft');
+});
+
+test('a kitchen that cannot take orders keeps meals out of the cart', t => {
+  const db = fixture(t);
+  db.deliverySettings[0].pickupWindows = [];
+  assert.throws(() => checkout.addToCart('customer', 'm10', 1), { status: 400 });
+  db.deliverySettings[0].pickupWindows = ['early'];
+  db.slots.forEach(s => { s.state = 'closed'; });
+  assert.throws(() => checkout.addToCart('customer', 'm10', 1), { status: 400 });
+  assert.equal(db.orders.length, 0);
+});
+
+test('a delivery order keeps the chosen address and the cook sees contact details only after accepting', t => {
+  const db = fixture(t);
+  db.users[1].phone = '01000000000';
+  db.deliverySettings[0].deliveryAreas = [{ area: 'Alamein', fee: 5 }];
+  const choice = { option: 'delivery', area: 'Alamein', slotId: 's1' };
+  checkout.addToCart('customer', 'm10', 1);
+  assert.throws(() => checkout.placeOrder('customer', choice), { status: 400 });
+  db.addresses.push({ id: 'home', userId: 'customer', text: 'Home street 1' }, { id: 'work', userId: 'customer', text: 'Work street 2' });
+  assert.throws(() => checkout.placeOrder('customer', { ...choice, addressId: 'missing' }), { status: 400 });
+  const placed = checkout.placeOrder('customer', { ...choice, addressId: 'work' });
+  assert.equal(placed.address, 'Work street 2');
+  const [pending] = requests.getPending('cook');
+  assert.deepEqual([pending.address, pending.customerPhone], ['', '']);
+  requests.handle('cook', placed.id, 'accept');
+  const [active] = requests.getActive('cook');
+  assert.deepEqual([active.address, active.customerPhone], ['Work street 2', '01000000000']);
 });
 
 test('expired slots and changed totals require the customer to choose again', t => {

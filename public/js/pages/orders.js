@@ -7,11 +7,13 @@ import { refreshNav } from '../app.js';
 import { loadOptions } from './browse.js';
 import { pop } from '../motion.js';
 
-const fulfil = d => html`
+const fulfil = (d, addresses) => html`
   <div class="field"><label>Delivery or pickup</label><div class="checks">
     <label class="check"><input type="radio" name="option" value="delivery" ${raw(d.deliveryAreas.length ? 'checked' : 'disabled')}>Delivery</label>
     <label class="check"><input type="radio" name="option" value="pickup" ${raw(!d.pickup ? 'disabled' : d.deliveryAreas.length ? '' : 'checked')}>Pickup</label></div></div>
   <div class="field" data-for="delivery"><label for="ar">Area</label><select id="ar" name="area">${options(d.deliveryAreas.map(a => [a.area, `${a.area} (fee ${money(a.fee)})`]))}</select></div>
+  ${addresses.length ? html`<div class="field" data-for="delivery"><label for="ad">Deliver to</label><select id="ad" name="addressId">${options(addresses.map(a => [a.id, a.label ? `${a.label}: ${a.text}` : a.text]))}</select></div>`
+    : html`<p class="alert" data-for="delivery">Add a delivery address in <a href="#/account">your account</a> first.</p>`}
   <div class="field" data-for="pickup" hidden><label for="wi">Pickup window</label><select id="wi" name="window">${options(d.pickupWindows)}</select></div>`;
 const showFor = form => { const o = form.elements.namedItem('option').value; form.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== o; }); };
 
@@ -19,7 +21,7 @@ const showFor = form => { const o = form.elements.namedItem('option').value; for
 async function cart({ app }) {
   let c = await get('/ordering/cart');
   if (!c.items || !c.items.length) { render(app, html`${head('Your cart', '', owner('Mohamed', 'FR-04'))}${empty('Your cart is empty.', html`<a class="btn primary" href="#/">Browse meals</a>`)}`); return; }
-  const [d, slots] = await Promise.all([get('/ordering/delivery/' + c.cookId), get('/ordering/slots/' + c.cookId)]);
+  const [d, slots, { addresses }] = await Promise.all([get('/ordering/delivery/' + c.cookId), get('/ordering/slots/' + c.cookId), get('/account/profile')]);
   const byDay = slots.reduce((m, s) => ((m[s.date] ||= []).push(s), m), {});
   render(app, html`
   ${head('Your cart', 'One order is for one cook. The cook accepts it before cooking.', owner('Mohamed', 'FR-04'))}
@@ -30,7 +32,7 @@ async function cart({ app }) {
         <div><a href="#/meal/${i.mealId}"><b>${i.name}</b></a><div class="small muted">${money(i.price)} each</div></div>
         <div class="row"><input type="number" min="0" max="50" value="${i.portions}" data-item="${i.mealId}" aria-label="Portions of ${i.name}" style="width:80px"><b class="nowrap">${money(i.price * i.portions)}</b></div></div>`)}</div>
       <hr class="hr">
-      ${fulfil(d)}
+      ${fulfil(d, addresses)}
       <div class="field"><label>Time slot</label>
         ${Object.keys(byDay).length ? Object.entries(byDay).map(([dt, list]) => html`<p class="small muted" style="margin:8px 0 4px">${day(dt)}</p>
           <div class="slots">${list.map(s => html`<label class="slot"><input type="radio" name="slotId" value="${s.id}" style="margin-right:6px">${s.start}–${s.end} · ${s.left} left${s.discount ? html` <span class="pill acc">-${s.discount}%</span>` : ''}</label>`)}</div>`) : html`<p class="alert">This cook has no open slots right now.</p>`}

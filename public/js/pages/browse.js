@@ -135,9 +135,9 @@ async function meal({ app, params, user }) {
         ${user && user.role === 'customer' ? html`
         <form id="add" class="addbar">
           <div class="stepper"><button type="button" data-step="-1" aria-label="One less">−</button><label for="pp" class="sr" style="margin:0">Portions</label><input id="pp" name="portions" type="number" min="1" max="50" value="1"><button type="button" data-step="1" aria-label="One more">+</button></div>
-          <button class="btn primary" type="submit"><span>Add to cart</span><span id="addTotal">${money(m.price)}</span></button>
+          <button class="btn primary" type="submit" ${m.slots.length ? '' : raw('disabled')}><span>Add to cart</span><span id="addTotal">${money(m.price)}</span></button>
           <button class="btn icon-fav" type="button" data-fav="meal" title="Save to favorites" aria-label="Save to favorites"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg></button>
-        </form>` : !user ? html`<p style="margin-top:14px"><a class="btn primary" href="#/login?next=${encodeURIComponent('#/meal/' + m.id)}">Log in to order</a></p>` : ''}
+        </form>${m.slots.length ? '' : html`<p class="small muted">This kitchen is not taking orders right now.</p>`}` : !user ? html`<p style="margin-top:14px"><a class="btn primary" href="#/login?next=${encodeURIComponent('#/meal/' + m.id)}">Log in to order</a></p>` : ''}
       </div>
       <div class="card">
         <h3>What is inside</h3>

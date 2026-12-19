@@ -22,6 +22,7 @@ async function orders({ app, query }) {
     <div class="row between"><b>${o.customerName}</b>${status(o.status)}</div>
     <p class="small muted" style="margin:6px 0">${o.slotLabel} · ${o.option === 'pickup' ? 'Pickup (' + o.window + ')' : 'Delivery to ' + o.area}${o.recurringId ? ' · repeat order' : ''}${o.planId ? ' · meal plan' : ''}</p>
     <p style="margin:0 0 6px">${orderItems(o)}</p>
+    ${o.customerPhone ? html`<p class="small" style="margin:0 0 6px">Phone: <a href="tel:${o.customerPhone}">${o.customerPhone}</a>${o.address ? ` · Address: ${o.address}` : ''}</p>` : ''}
     ${o.instructions ? html`<p class="small">Note: “${o.instructions}”</p>` : ''}
     <div class="row between"><b>${money(o.total)}</b><div class="row">${actions}</div></div></article>`;
   render(app, html`

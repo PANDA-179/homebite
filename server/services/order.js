@@ -6,6 +6,7 @@ const store = require('../db/store');
 const catalog = require('./catalog');
 const capacity = require('./capacity');
 const delivery = require('./delivery');
+const user = require('./user');
 const notify = require('./notification');
 const { fail } = require('../http');
 
@@ -54,7 +55,12 @@ function view(o, forCustomer) {
   const cook = store.get('cooks', o.cookId) || {}; const cust = store.get('users', o.customerId) || {};
   const out = { ...o, cookName: cook.kitchenName || (store.get('users', o.cookId) || {}).name, customerName: cust.name };
   if (forCustomer) out.pickupAddress = o.option === 'pickup' && ADDRESS_VISIBLE.includes(o.status) ? delivery.getPickupAddress(o.cookId) : ''; // FR-17.6
-  if (!forCustomer) out.customerPhone = ['confirmed', 'preparing', 'ready'].includes(o.status) ? cust.phone : '';
+  if (!forCustomer) {
+    // The cook gets the customer's contact details only after accepting the order.
+    const reveal = ['confirmed', 'preparing', 'ready'].includes(o.status);
+    out.customerPhone = reveal ? cust.phone : '';
+    out.address = reveal ? o.address || '' : '';
+  }
   return out;
 }
 
@@ -76,6 +82,10 @@ class CheckoutManager {
     if (!Number.isInteger(n) || n < 1 || n > 50) fail(400, 'Choose between 1 and 50 portions.');
     if (!catalog.isAvailable(mealId)) fail(404, 'This meal is not available.');
     const meal = catalog.getMeal(mealId);
+    const ways = delivery.getOptions(meal.cook.id);
+    if (!capacity.calendar.getOpenSlots(meal.cook.id).length || (!ways.pickup && !ways.deliveryAreas.length)) {
+      fail(400, 'This kitchen is not taking orders right now.'); // 409 asks to replace the cart
+    }
     let cart = store.findOne('orders', o => o.customerId === customerId && o.status === 'draft');
     if (cart && cart.cookId !== meal.cook.id) {
       if (!replace) fail(409, 'Your cart has meals from another cook. Empty it first or replace it.');
@@ -112,13 +122,21 @@ class CheckoutManager {
   // FR-04.2 Create Order Request (delivery or pickup FR-17.1, slot and instructions FR-17.5)
   placeOrder(customerId, choice) {
     const cart = store.findOne('orders', o => o.customerId === customerId && o.status === 'draft') || fail(404, 'Your cart is empty.');
-    const details = this.prepare(cart.cookId, cart.items, choice);
+    const details = this.prepare(customerId, cart.cookId, cart.items, choice);
     store.update('orders', cart.id, details);
     requests.addRequest(cart.id);
     return view(store.get('orders', cart.id), true);
   }
-  prepare(cookId, items, choice) {
+  prepare(customerId, cookId, items, choice) {
     if (!choice.option) fail(400, 'Choose delivery or pickup.');
+    // Keep the address text on the order, so later edits never change a past delivery.
+    let address = '';
+    if (choice.option === 'delivery') {
+      const saved = user.listAddresses(customerId);
+      const chosen = choice.addressId ? saved.find(a => a.id === choice.addressId) : saved[0];
+      if (!chosen) fail(400, saved.length ? 'Choose one of your saved addresses.' : 'Add a delivery address in your account first.');
+      address = chosen.text;
+    }
     const t = totals(cookId, items, choice);
     if (choice.expectedTotal != null && Number(choice.expectedTotal) !== t.total) {
       fail(409, 'The order total changed. Refresh your cart to check the latest prices.');
@@ -131,7 +149,7 @@ class CheckoutManager {
       if (left !== null && left < item.portions) fail(409, `Only ${left} portions of this meal are available on ${slot.date}.`);
     }
     return {
-      items: t.items, option: choice.option, area: choice.option === 'delivery' ? choice.area : '', window: choice.option === 'pickup' ? choice.window : '',
+      items: t.items, option: choice.option, area: choice.option === 'delivery' ? choice.area : '', address, window: choice.option === 'pickup' ? choice.window : '',
       slotId: slot.id, date: slot.date, slotLabel: `${slot.date} ${slot.start}-${slot.end}`, instructions: String(choice.instructions || '').slice(0, 300),
       subtotal: t.subtotal, discount: t.discount, fee: t.fee, total: t.total, status: 'pending', placedAt: store.now()
     };
@@ -139,7 +157,7 @@ class CheckoutManager {
   // Validate every day before placing the first order or sending any notification.
   createPendingOrders(customerId, days, extra) {
     const prepared = days.map(({ cookId, items, choice }) => ({
-      customerId, cookId, ...this.prepare(cookId, items, choice), ...extra
+      customerId, cookId, ...this.prepare(customerId, cookId, items, choice), ...extra
     }));
     return prepared.map(row => {
       const { rec } = store.insert('orders', row, 'ord');
