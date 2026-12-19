@@ -20,13 +20,14 @@ function getRecipe(mealId) { return store.get('recipes', mealId); }
 function clean(data) {
   const lines = (data.lines || []).filter(l => l && String(l.ingredient || '').trim()).map(l => {
     const qty = Number(l.qty);
-    if (!(qty > 0)) fail(400, `Enter a quantity above 0 for ${l.ingredient}.`);
+    if (!Number.isFinite(qty) || !(qty > 0)) fail(400, `Enter a quantity above 0 for ${l.ingredient}.`);
     if (!UNITS.includes(l.unit)) fail(400, `Unit must be one of ${UNITS.join(', ')}.`);
     return { ingredient: String(l.ingredient).trim().toLowerCase(), qty, unit: l.unit };
   });
   const portionsYield = Number(data.portionsYield);
   if (!Number.isInteger(portionsYield) || portionsYield < 1) fail(400, 'The recipe must make at least 1 portion.');
   const allergens = (data.allergens || []).map(a => String(a).toLowerCase().trim()).filter(Boolean);
+  if (allergens.includes('none') && allergens.length > 1) fail(400, 'Choose allergens or "None of these", not both.');
   return { lines, portionsYield, allergens, crossContact: String(data.crossContact || '').trim() };
 }
 
@@ -42,9 +43,10 @@ function setRecipe(cookId, mealId, data) {
   const r = getRecipe(mealId);
   if (!r || r.cookId !== cookId) fail(404, 'Meal not found');
   const next = clean(data);
+  if (r.locked && (!next.lines.length || !next.allergens.length)) fail(400, 'Published meals need ingredients and an allergen declaration.');
   const disclosureChanged = JSON.stringify([r.lines, r.allergens, r.crossContact]) !== JSON.stringify([next.lines, next.allergens, next.crossContact]);
   if (r.locked && disclosureChanged) {
-    store.update('recipes', mealId, { portionsYield: next.portionsYield, kcalPerPortion: estimate(r.lines, next.portionsYield) });
+    if (r.portionsYield !== next.portionsYield) store.update('recipes', mealId, { portionsYield: next.portionsYield, kcalPerPortion: estimate(r.lines, next.portionsYield) });
     const old = store.findOne('disclosures', d => d.mealId === mealId && d.status !== 'approved');
     const before = { lines: r.lines, allergens: r.allergens, crossContact: r.crossContact };
     const after = { lines: next.lines, allergens: next.allergens, crossContact: next.crossContact };
@@ -81,6 +83,8 @@ function approveChange(id, adminId) {
   const d = store.get('disclosures', id);
   if (!d || d.status !== 'pending') fail(404, 'Pending change not found');
   const r = getRecipe(d.mealId);
+  if (!d.after.lines?.length || !d.after.allergens?.length || (d.after.allergens.includes('none') && d.after.allergens.length > 1))
+    fail(400, 'Return the incomplete ingredient or allergen declaration for correction.');
   store.update('recipes', d.mealId, { ...d.after, kcalPerPortion: estimate(d.after.lines, r.portionsYield) });
   store.update('disclosures', id, { status: 'approved', decidedAt: store.now() });
   store.insert('decisions', { kind: 'disclosure', refId: id, decision: 'approve', comment: '', by: adminId, at: store.now() }, 'dec');

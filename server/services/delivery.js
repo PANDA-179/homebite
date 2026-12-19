@@ -23,11 +23,16 @@ function setPickupWindows(cookId, windows, pickupAddress) {
 
 // FR-17.3 Set Delivery Areas and their fees (each area is checked on the map)
 function setDeliveryAreas(cookId, areas) {
+  const seen = new Set();
   const list = (areas || []).filter(a => a && String(a.area || '').trim()).map(a => {
+    const area = String(a.area).trim();
+    const key = area.toLowerCase();
+    if (seen.has(key)) fail(400, `Choose just one delivery fee for ${area}.`);
+    seen.add(key);
     const fee = Number(a.fee);
-    if (!(fee >= 0)) fail(400, `The fee for ${a.area} must be 0 or more.`);
-    const geo = maps.geocode(a.area);
-    return { area: String(a.area).trim(), fee, lat: geo.lat, lng: geo.lng };
+    if (!String(a.fee ?? '').trim() || !Number.isFinite(fee) || fee < 0) fail(400, `The fee for ${area} must be 0 or more.`);
+    const geo = maps.geocode(area);
+    return { area, fee, lat: geo.lat, lng: geo.lng };
   });
   return save(cookId, { deliveryAreas: list });
 }

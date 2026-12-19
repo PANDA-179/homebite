@@ -57,7 +57,11 @@ function reportReview(reviewId) {
   return store.update('reviews', reviewId, { reported: true }).rec;
 }
 // FR-14.4 Hide Review (admin, for a reported review)
-function getReported() { return store.find('reviews', r => r.reported === true && r.hidden !== true).map(withName).map(r => ({ ...r, meal: (store.get('meals', r.mealId) || {}).name })); }
+function getReported() {
+  // Hidden reviews stay in moderation until an admin restores them.
+  return store.find('reviews', r => r.reported === true)
+    .map(r => ({ ...withName(r), meal: (store.get('meals', r.mealId) || {}).name }));
+}
 function hideReview(reviewId, hidden = true) {
   if (!store.get('reviews', reviewId)) fail(404, 'Review not found');
   return store.update('reviews', reviewId, { hidden, reported: hidden ? true : false }).rec;
