@@ -87,8 +87,9 @@ const track = st => { const at = STEPS.findIndex(x => x[0] === st); if (at < 0) 
 
 // FR-04.4 Track order status · FR-04.5 Cancel · FR-14.1/14.2 rate a finished meal · FR-12.1 complaint
 async function myOrders({ app }) {
-  const list = (await get('/ordering/orders')).filter(o => o.status !== 'draft').sort((a, b) => String(b.placedAt).localeCompare(String(a.placedAt)));
-  const reviewed = new Set((await get('/meal/reviews/mine')).map(r => r.orderId + r.mealId));
+  const [orders, reviews] = await Promise.all([get('/ordering/orders'), get('/meal/reviews/mine')]);
+  const list = orders.filter(o => o.status !== 'draft').sort((a, b) => String(b.placedAt).localeCompare(String(a.placedAt)));
+  const reviewed = new Set(reviews.map(r => r.orderId + r.mealId));
   render(app, html`
   ${head('My orders', 'Newest first. You can cancel until the cook starts cooking.', owner('Mohamed', 'FR-04.4, FR-04.5'))}
   ${list.length ? html`<div class="stack">${list.map(o => html`

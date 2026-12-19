@@ -46,9 +46,13 @@ function getHistory(userId) {
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
+function countUnread(userId) {
+  return store.find('notifications', n => n.userId === userId && !n.read).length;
+}
+
 function markAllRead(userId) {
   getHistory(userId).filter(n => !n.read).forEach(n => store.update('notifications', n.id, { read: true }));
   return { ok: true };
 }
 
-module.exports = { getPrefs, setPrefs, notify, notifyStatusChange, notifyOccurrence, getHistory, markAllRead };
+module.exports = { getPrefs, setPrefs, notify, notifyStatusChange, notifyOccurrence, getHistory, countUnread, markAllRead };

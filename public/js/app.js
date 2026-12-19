@@ -4,12 +4,19 @@ import { $, render, html, raw, toast, money } from './ui.js';
 import { enter, pop } from './motion.js';
 import * as account from './pages/account.js';   // Marawan
 import * as browse from './pages/browse.js';     // Marawan
-import * as orders from './pages/orders.js';     // Mohamed
-import * as kitchen from './pages/kitchen.js';   // Aly
-import * as finance from './pages/finance.js';   // Loay
-import * as admin from './pages/admin.js';       // Youssef
 
-const routes = { ...account.routes, ...browse.routes, ...orders.routes, ...kitchen.routes, ...finance.routes, ...admin.routes };
+// The landing page and sign-in form need none of the role-specific dashboards.
+const initialRoutes = { ...account.routes, ...browse.routes };
+async function findRoute(path) {
+  const initial = match(path, initialRoutes);
+  if (initial) return initial;
+  let page;
+  if (/^\/(admin|kitchen\/(verify|delivery))($|\/)/.test(path)) page = await import('./pages/admin.js');
+  else if (/^\/kitchen\/(recipe|costs|report)($|\/)/.test(path)) page = await import('./pages/finance.js');
+  else if (path.startsWith('/kitchen/')) page = await import('./pages/kitchen.js');
+  else page = await import('./pages/orders.js');
+  return match(path, page.routes);
+}
 const HOME = { customer: '#/', cook: '#/kitchen/orders', admin: '#/admin' };
 
 const NAV = {
@@ -22,7 +29,7 @@ const NAV = {
     ['#/admin/reviews', 'Reviews'], ['#/admin/decisions', 'Decision log']],
 };
 
-function match(path) {
+function match(path, routes) {
   for (const [pattern, route] of Object.entries(routes)) {
     const keys = []; const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
     const m = path.match(re);
@@ -49,18 +56,27 @@ const TABS = {
 const svg = k => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k]}"/></svg>`);
 const isOn = (path, href) => '#' + path === href || (href !== '#/' && ('#' + path).startsWith(href + '/'));
 const SHOP = /^\/($|meal\/|cook\/|favorites)/;   // pages where the floating "View cart" bar helps
-let lastCart = 0;
+let lastCart = 0, navVersion = 0, lastToken, counts = {};
 
 async function drawNav(path) {
-  const user = session.user(), role = user ? user.role : 'guest';
-  const counts = {}; let cartTotal = 0;
-  if (user) {
-    try {
-      const n = await get('/account/notifications'); counts.unread = n.filter(x => !x.read).length;
-      if (role === 'customer') { const c = await get('/ordering/cart'); const items = c.items || [];
-        counts.cart = items.reduce((s, i) => s + i.portions, 0); cartTotal = items.reduce((s, i) => s + i.price * i.portions, 0); }
-    } catch { /* badges are optional */ }
-  }
+  const { user, token } = session.get() || {};
+  const version = ++navVersion;
+  if (lastToken !== token) { lastToken = token; counts = {}; lastCart = 0; }
+  renderNav(path, user);
+  if (!user || user.role === 'admin' || path === '/logout') return;
+  try {
+    // Start the page's main request first, ahead of its optional badges.
+    await Promise.resolve();
+    if (version !== navVersion) return;
+    const result = await get('/account/navigation');
+    if (version !== navVersion || session.get()?.token !== token) return;
+    counts = result;
+    renderNav(path, user);
+  } catch { /* the links still work when badges are unavailable */ }
+}
+
+function renderNav(path, user) {
+  const role = user ? user.role : 'guest';
   const badge = k => k && counts[k] ? html`<span class="badge">${counts[k]}</span>` : '';
   render($('#nav'), [NAV[role].map(([href, label, b]) => html`<a href="${href}" class="${isOn(path, href) ? 'on' : ''}">${label}${badge(b)}</a>`),
     user ? html`<span class="who">${user.name} · ${role}</span><a href="#/logout">Log out</a>` : '']);
@@ -68,16 +84,20 @@ async function drawNav(path) {
   const cartBtn = $('#cartBtn'); cartBtn.hidden = role !== 'customer'; render(cartBtn, [svg('cart'), badge('cart')]);
   const bar = $('#cartbar'), n = counts.cart || 0;
   bar.hidden = !(role === 'customer' && n && SHOP.test(path));
-  render(bar, html`<span><span class="n">${n}</span> View cart</span><span>${money(cartTotal)}</span>`);
+  render(bar, html`<span><span class="n">${n}</span> View cart</span><span>${money(counts.cartTotal)}</span>`);
   if (n > lastCart) document.querySelectorAll('#cartBtn .badge, #tabbar .badge, #cartbar .n').forEach(b => pop(b));
   lastCart = n;
 }
 
 async function route() {
   const [path, query = ''] = (location.hash.slice(1) || '/').split('?');
-  const found = match(path);
-  const app = $('#app');
+  const old = $('#app'), app = old.cloneNode(false);
+  old.replaceWith(app); // drop old event listeners before loading the next page
   $('#nav').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
+  let found;
+  try { found = await findRoute(path); }
+  catch { render(app, html`<div class="alert bad">Could not load this page. Reload and try again.</div>`); return; }
+  if (!app.isConnected) return;
   if (!found) { render(app, html`<div class="empty"><h2>Page not found</h2><p><a href="#/">Back to meals</a></p></div>`); return drawNav(path); }
   const user = session.user();
   const { route: r, params } = found;
@@ -85,11 +105,10 @@ async function route() {
   if (r.roles && !r.roles.includes(user.role)) { location.hash = HOME[user.role]; return; }
   if (r.guestOnly && user) { location.hash = HOME[user.role]; return; }
   drawNav(path);
-  const fresh = app.cloneNode(false); app.replaceWith(fresh);   // drop old event listeners
-  render(fresh, html`<div class="sk sk-head" style="border:0"><i style="height:100%;margin:0"></i></div><div class="sk-grid">${[1, 2, 3, 4, 5, 6].map(() => html`<div class="sk"><b></b><i></i><i></i></div>`)}</div>`);
-  try { await r.view({ app: fresh, params, query: new URLSearchParams(query), user, refresh: route, home: () => HOME[(session.user() || {}).role] || '#/' }); }
-  catch (e) { render(fresh, html`<div class="alert bad">${e.message}</div>`); }
-  window.scrollTo(0, 0); enter(fresh);
+  render(app, html`<div class="sk sk-head" style="border:0"><i style="height:100%;margin:0"></i></div><div class="sk-grid">${[1, 2, 3, 4, 5, 6].map(() => html`<div class="sk"><b></b><i></i><i></i></div>`)}</div>`);
+  try { await r.view({ app, params, query: new URLSearchParams(query), user, refresh: route, home: () => HOME[(session.user() || {}).role] || '#/' }); }
+  catch (e) { render(app, html`<div class="alert bad">${e.message}</div>`); }
+  if (app.isConnected) { window.scrollTo(0, 0); enter(app); }
 }
 
 export const refreshNav = () => drawNav((location.hash.slice(1) || '/').split('?')[0]);

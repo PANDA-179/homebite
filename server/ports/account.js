@@ -5,12 +5,20 @@ const { auth } = require('./auth');
 const user = require('../services/user');
 const verification = require('../services/verification');
 const notification = require('../services/notification');
+const { checkout } = require('../services/order');
 const complaint = require('../services/complaint');
 
 // ---- User Service (FR-01, Marawan) ----
 router.post('/register', wrap(req => user.register(req.body)));                                   // FR-01.1
 router.post('/login', wrap(req => user.login(req.body)));                                         // FR-01.2, FR-01.3
 router.post('/logout', wrap(req => user.logout((req.headers.authorization || '').slice(7))));
+router.get('/navigation', auth(), wrap(({ user }) => ({
+  unread: notification.countUnread(user.id),
+  ...(user.role === 'customer' && checkout.getCartSummary(user.id))
+})));
+router.get('/profile', auth(), wrap(req => ({
+  user: user.publicUser(req.user), addresses: user.listAddresses(req.user.id), prefs: notification.getPrefs(req.user.id)
+})));
 router.get('/me', auth(), wrap(req => ({ user: user.publicUser(req.user),
   cookStatus: req.user.role === 'cook' ? verification.cookStatus.getStatus(req.user.id) : undefined })));
 router.put('/me', auth(), wrap(req => user.editProfile(req.user.id, req.body)));                  // FR-01.4

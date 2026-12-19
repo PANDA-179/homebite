@@ -35,6 +35,8 @@ npm start        # http://localhost:3000
 Without a `.env` file the data is kept in `data/db.json`. To use Google Sheets, see below.
 Run `npm run seed` again at any time to go back to clean demo data. Stop the server first.
 
+Run `npm test` for the login, session, catalog, cart and calendar regression tests. They use local fixtures.
+
 ### Demo accounts
 
 All passwords are `homebite123`. The login page has quick buttons for the customer, the cooks Om Ahmed and Salma, and the admin.
@@ -104,5 +106,13 @@ as `npm start`.
 
 Add the environment variables `SHEETS_URL` and `SHEETS_TOKEN` (Project → Settings → Environment Variables,
 then redeploy) so the data lives in the Google Sheet. On Vercel every answer waits until the change is saved
-in the sheet, and the copy is read again from the sheet when it is older than 8 seconds. Without the sheet each
-server copy keeps its data in a temporary file and adds the demo data when it starts, so changes do not last.
+in the sheet. The server refreshes each tab after eight seconds by default. Login reads the users tab, and the
+public catalog returns meal cards and filters together. The public catalog can be cached for eight seconds
+and served for up to eight more during revalidation. Personalized responses bypass shared caching.
+
+Sessions expire after seven days. For a dedicated signing key, set `SESSION_SECRET` to the same long random
+value on every server. Existing deployments derive a signing key from `SHEETS_TOKEN` when this setting is absent.
+Changing the key signs everyone out. Logging out revokes that browser session. A password reset or
+suspension invalidates all sessions for that account. Other running instances see changes on their next
+users-tab refresh. Without Sheets, each Vercel instance has a separate temporary demo database. Local
+development without either secret also starts with a fresh signing key after a restart.
